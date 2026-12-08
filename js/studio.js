@@ -257,13 +257,13 @@
     const url = URL.createObjectURL(file);
     img.onload = () => {
       // keep it small enough to remember in the browser
-      const max = 720;
+      const max = 1200;
       const k = Math.min(1, max / Math.max(img.width, img.height));
       const c = document.createElement('canvas');
       c.width = Math.round(img.width * k);
       c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      photo = c.toDataURL('image/jpeg', 0.86);
+      photo = c.toDataURL('image/jpeg', 0.88);
       cartoon = null;
       URL.revokeObjectURL(url);
       try { localStorage.setItem('gf-photo', photo); } catch { flash('Photo added (too large to remember after closing)'); }

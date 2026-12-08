@@ -1,14 +1,17 @@
 /*
- * Turns a photo into an animated (cartoon) picture, entirely in the browser:
- *   1. edge-preserving smoothing (bilateral filter, two passes)
- *   2. flat cartoon shading (light levels quantised, colours kept)
- *   3. soft ink outlines from the edges of the smoothed picture
- *   4. a little extra colour and brightness
+ * Turns a photo into a clear, sharp animated (cartoon) picture, entirely in
+ * the browser, keeping faces easy to recognise:
+ *   1. light edge-preserving smoothing (bilateral filter) to clean the skin
+ *   2. soft cartoon shading: light levels gently snapped, colours a bit richer
+ *   3. sharpening (unsharp mask) so eyes, glasses and hair stay crisp
+ *   4. thin ink lines from the original photo (XDoG, as used for anime filters)
  *
  *   cartoonify(dataUrl) -> Promise<dataUrl>
  */
 (function () {
   'use strict';
+
+  const MAX = 1100;
 
   function load(src) {
     return new Promise((resolve, reject) => {
@@ -19,84 +22,119 @@
     });
   }
 
-  function bilateral(src, w, h, radius, sigmaColour) {
-    const out = new Float32Array(src.length);
-    const spatial = [];
-    for (let dy = -radius; dy <= radius; dy++) {
-      for (let dx = -radius; dx <= radius; dx++) {
-        spatial.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * radius * radius))]);
+  function kernel(sigma) {
+    const r = Math.max(1, Math.ceil(sigma * 3));
+    const k = [];
+    let sum = 0;
+    for (let i = -r; i <= r; i++) { const v = Math.exp(-(i * i) / (2 * sigma * sigma)); k.push(v); sum += v; }
+    return k.map((v) => v / sum);
+  }
+
+  /** Separable Gaussian blur of one channel. */
+  function blur(src, w, h, sigma) {
+    const k = kernel(sigma), r = (k.length - 1) / 2;
+    const tmp = new Float32Array(src.length), out = new Float32Array(src.length);
+    for (let y = 0; y < h; y++) {
+      const row = y * w;
+      for (let x = 0; x < w; x++) {
+        let s = 0;
+        for (let i = -r; i <= r; i++) s += src[row + Math.min(w - 1, Math.max(0, x + i))] * k[i + r];
+        tmp[row + x] = s;
       }
     }
-    const lut = new Float32Array(766);
-    for (let i = 0; i < lut.length; i++) lut[i] = Math.exp(-(i * i) / (2 * sigmaColour * sigmaColour * 3));
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 3;
-        const r0 = src[i], g0 = src[i + 1], b0 = src[i + 2];
-        let r = 0, g = 0, b = 0, sum = 0;
-        for (let k = 0; k < spatial.length; k++) {
-          const s = spatial[k];
-          const xx = Math.min(w - 1, Math.max(0, x + s[0]));
-          const yy = Math.min(h - 1, Math.max(0, y + s[1]));
-          const j = (yy * w + xx) * 3;
-          const diff = Math.abs(src[j] - r0) + Math.abs(src[j + 1] - g0) + Math.abs(src[j + 2] - b0);
-          const wgt = s[2] * lut[diff | 0];
-          r += src[j] * wgt; g += src[j + 1] * wgt; b += src[j + 2] * wgt; sum += wgt;
-        }
-        out[i] = r / sum; out[i + 1] = g / sum; out[i + 2] = b / sum;
+        let s = 0;
+        for (let i = -r; i <= r; i++) s += tmp[Math.min(h - 1, Math.max(0, y + i)) * w + x] * k[i + r];
+        out[y * w + x] = s;
       }
     }
     return out;
   }
 
+  /** Edge-preserving smoothing on three channels. */
+  function bilateral(R, G, B, w, h, radius, sigmaColour) {
+    const oR = new Float32Array(R.length), oG = new Float32Array(R.length), oB = new Float32Array(R.length);
+    const offs = [];
+    for (let dy = -radius; dy <= radius; dy++) {
+      for (let dx = -radius; dx <= radius; dx++) offs.push([dx, dy, Math.exp(-(dx * dx + dy * dy) / (2 * radius * radius))]);
+    }
+    const lut = new Float32Array(766);
+    for (let i = 0; i < lut.length; i++) lut[i] = Math.exp(-(i * i) / (2 * sigmaColour * sigmaColour * 3));
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const p = y * w + x;
+        const r0 = R[p], g0 = G[p], b0 = B[p];
+        let r = 0, g = 0, b = 0, sum = 0;
+        for (let k = 0; k < offs.length; k++) {
+          const o = offs[k];
+          const q = Math.min(h - 1, Math.max(0, y + o[1])) * w + Math.min(w - 1, Math.max(0, x + o[0]));
+          const wgt = o[2] * lut[(Math.abs(R[q] - r0) + Math.abs(G[q] - g0) + Math.abs(B[q] - b0)) | 0];
+          r += R[q] * wgt; g += G[q] * wgt; b += B[q] * wgt; sum += wgt;
+        }
+        oR[p] = r / sum; oG[p] = g / sum; oB[p] = b / sum;
+      }
+    }
+    return [oR, oG, oB];
+  }
+
   async function cartoonify(srcUrl) {
     const img = await load(srcUrl);
-    const max = 560;
-    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const k = Math.min(1, MAX / Math.max(img.width, img.height));
     const w = Math.round(img.width * k), h = Math.round(img.height * k);
     const c = document.createElement('canvas');
     c.width = w; c.height = h;
     const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
     g.drawImage(img, 0, 0, w, h);
     const id = g.getImageData(0, 0, w, h);
     const d = id.data;
+    const n = w * h;
 
-    let a = new Float32Array(w * h * 3);
-    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { a[j] = d[i]; a[j + 1] = d[i + 1]; a[j + 2] = d[i + 2]; }
-    a = bilateral(a, w, h, 3, 26);
-    a = bilateral(a, w, h, 2, 22);
+    let R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n);
+    const L = new Float32Array(n);
+    for (let p = 0, i = 0; p < n; p++, i += 4) {
+      R[p] = d[i]; G[p] = d[i + 1]; B[p] = d[i + 2];
+      L[p] = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    }
 
-    // luminance of the smoothed picture, for the outlines
-    const Y = new Float32Array(w * h);
-    for (let p = 0, j = 0; p < w * h; p++, j += 3) Y[p] = 0.299 * a[j] + 0.587 * a[j + 1] + 0.114 * a[j + 2];
+    // 1. light smoothing: cleans skin and backgrounds, keeps features
+    [R, G, B] = bilateral(R, G, B, w, h, 2, 18);
 
-    const levels = 7;
-    const step = 255 / levels;
-    for (let y = 0; y < h; y++) {
-      for (let x = 0; x < w; x++) {
-        const p = y * w + x, j = p * 3, o = p * 4;
-        // Sobel edge strength
-        const at = (xx, yy) => Y[Math.min(h - 1, Math.max(0, yy)) * w + Math.min(w - 1, Math.max(0, xx))];
-        const gx = -at(x - 1, y - 1) - 2 * at(x - 1, y) - at(x - 1, y + 1) + at(x + 1, y - 1) + 2 * at(x + 1, y) + at(x + 1, y + 1);
-        const gy = -at(x - 1, y - 1) - 2 * at(x, y - 1) - at(x + 1, y - 1) + at(x - 1, y + 1) + 2 * at(x, y + 1) + at(x + 1, y + 1);
-        const edge = Math.min(1, Math.max(0, (Math.hypot(gx, gy) - 70) / 90));
+    // 2. soft cartoon shading
+    const levels = 9, step = 255 / levels, snap = 0.55;
+    for (let p = 0; p < n; p++) {
+      const lum = 0.299 * R[p] + 0.587 * G[p] + 0.114 * B[p] + 0.001;
+      const q = Math.round(lum / step) * step;
+      const target = lum + (q - lum) * snap;
+      const f = target / lum;
+      let r = R[p] * f, gg = G[p] * f, b = B[p] * f;
+      const m = (r + gg + b) / 3;
+      r = m + (r - m) * 1.18; gg = m + (gg - m) * 1.18; b = m + (b - m) * 1.18;
+      R[p] = r; G[p] = gg; B[p] = b;
+    }
 
-        // flat cartoon shading: snap the light level, keep the colour
-        const lum = Y[p] + 0.001;
-        const q = Math.min(255, (Math.round(lum / step) + 0.15) * step);
-        let r = a[j] * (q / lum), gg = a[j + 1] * (q / lum), b = a[j + 2] * (q / lum);
-        // a touch more colour
-        const m = (r + gg + b) / 3;
-        r = m + (r - m) * 1.22; gg = m + (gg - m) * 1.22; b = m + (b - m) * 1.22;
-        // ink outline
-        const ink = edge * 0.85;
-        d[o] = Math.max(0, Math.min(255, r * (1 - ink) + 40 * ink));
-        d[o + 1] = Math.max(0, Math.min(255, gg * (1 - ink) + 26 * ink));
-        d[o + 2] = Math.max(0, Math.min(255, b * (1 - ink) + 30 * ink));
-      }
+    // 3. sharpen
+    const amount = 0.9;
+    [R, G, B] = [R, G, B].map((ch) => {
+      const bl = blur(ch, w, h, 1.1);
+      const out = new Float32Array(n);
+      for (let p = 0; p < n; p++) out[p] = ch[p] + amount * (ch[p] - bl[p]);
+      return out;
+    });
+
+    // 4. thin ink lines from the original photo (XDoG)
+    const s = Math.max(0.7, w / 1100);
+    const g1 = blur(L, w, h, 0.9 * s), g2 = blur(L, w, h, 1.6 * s);
+    for (let p = 0, i = 0; p < n; p++, i += 4) {
+      const dog = g1[p] - 0.985 * g2[p];
+      const ink = Math.min(1, Math.max(0, (-dog - 2.2) / 5)) * 0.82;
+      d[i] = Math.max(0, Math.min(255, R[p] * (1 - ink) + 34 * ink));
+      d[i + 1] = Math.max(0, Math.min(255, G[p] * (1 - ink) + 24 * ink));
+      d[i + 2] = Math.max(0, Math.min(255, B[p] * (1 - ink) + 28 * ink));
     }
     g.putImageData(id, 0, 0);
-    return c.toDataURL('image/jpeg', 0.9);
+    return c.toDataURL('image/jpeg', 0.92);
   }
 
   window.cartoonify = cartoonify;
