@@ -1,15 +1,18 @@
 /*
- * The studio: four steps in a tray at the bottom of the screen.
+ * The studio: five steps in a tray at the bottom of the screen.
  *   1. Flowers   pick what goes in the bouquet
  *   2. Bouquet   paper, ribbon, fairy lights, fillers
- *   3. Graduate  gender, skin, hair style/colour/tips, outfit
- *   4. Celebrate the tray tucks away; tap the graduate to throw the cap
+ *   3. Graduate  gender, skin, eyes, hair, outfit style and colour
+ *   4. Words     every line of text, including the bouquet tag
+ *   5. Celebrate the tray tucks away; tap the graduate to throw the cap
  * Choices are remembered in this browser.
  */
 (function () {
   'use strict';
 
   const MAX_FLOWERS = 18;
+  const CELEBRATE = 4;
+  const YEAR = String(new Date().getFullYear());
 
   const FLOWERS = [
     { id: 'sunflower', name: 'Sunflower', icon: iconDisc('#ffc21f', '#e08a06', '#4a2a0c', 16, 9) },
@@ -19,46 +22,52 @@
     { id: 'daisy', name: 'Daisy', icon: iconDisc('#ffffff', '#e8e2da', '#f2b52a', 18, 6) },
     { id: 'tulip', name: 'Pink tulip', icon: iconTulip('#ff6f96') },
   ];
-  const PAPERS = [
-    ['Kraft', '#c3925f'], ['Cream', '#efe2cc'], ['Black', '#2a2730'],
-    ['Blush', '#f2b8c6'], ['Lavender', '#c7b5ea'], ['Navy', '#2c3a66'],
-  ];
-  const RIBBONS = [
-    ['Navy', '#1d2a5c'], ['Gold', '#d4a537'], ['Red', '#a3122a'],
-    ['White', '#f4f1ea'], ['Pink', '#e88aa8'], ['Black', '#16141b'],
-  ];
-  const SKINS = [
-    ['Fair', '#f6d3b8'], ['Light', '#e8b48f'], ['Medium', '#c98e66'],
-    ['Tan', '#a96d45'], ['Brown', '#8a5638'], ['Deep', '#5e3622'],
-  ];
-  const HAIRS = [
-    ['Black', '#1b1513'], ['Dark brown', '#3b2416'], ['Brown', '#6b4226'],
-    ['Auburn', '#8a3b1f'], ['Blonde', '#d9a852'], ['Silver', '#b9b6c4'],
-  ];
-  const TIPS = [
-    ['None', 'none'], ['Blue', '#3d8bff'], ['Pink', '#ff6fae'],
-    ['Purple', '#9b6bff'], ['Gold', '#f2c14e'], ['Teal', '#2ec4b6'],
-  ];
-  const OUTFITS = [
-    ['Black', '#1d1a22'], ['Navy', '#22305a'], ['Burgundy', '#6e1730'],
-    ['Emerald', '#1f5e46'], ['Lavender', '#9b86c9'], ['Ivory', '#efe6d6'],
-  ];
-  const STYLES = [
-    ['bob', 'Shoulder bob'], ['long', 'Long'], ['ponytail', 'Ponytail'],
-    ['short', 'Short'], ['curly', 'Curly'],
+  const PAPERS = [['Kraft', '#c3925f'], ['Cream', '#efe2cc'], ['Black', '#2a2730'], ['Blush', '#f2b8c6'], ['Lavender', '#c7b5ea'], ['Navy', '#2c3a66']];
+  const RIBBONS = [['Navy', '#1d2a5c'], ['Gold', '#d4a537'], ['Red', '#a3122a'], ['White', '#f4f1ea'], ['Pink', '#e88aa8'], ['Black', '#16141b']];
+  const SKINS = [['Fair', '#f9dcc6'], ['Light', '#eebf9b'], ['Medium', '#d39a72'], ['Tan', '#b07a52'], ['Brown', '#8f5b3d'], ['Deep', '#62392a']];
+  const EYES = [['Dark brown', '#4a2a14'], ['Brown', '#7a4a22'], ['Hazel', '#8a7a2a'], ['Green', '#2f8a5a'], ['Blue', '#3a78d8'], ['Violet', '#8a5ad8'], ['Gold', '#d49a2a']];
+  const HAIRS = [['Black', '#1b1513'], ['Dark brown', '#3b2416'], ['Brown', '#6b4226'], ['Auburn', '#8a3b1f'], ['Blonde', '#d9a852'], ['Silver', '#c9c6d4']];
+  const TIPS = [['None', 'none'], ['Blue', '#3d8bff'], ['Pink', '#ff6fae'], ['Purple', '#9b6bff'], ['Gold', '#f2c14e'], ['Teal', '#2ec4b6']];
+  const OUTFITS = [['Black', '#1d1a22'], ['Navy', '#22305a'], ['Burgundy', '#6e1730'], ['Emerald', '#1f5e46'], ['Lavender', '#9b86c9'], ['Blush', '#e7a6b8'], ['Ivory', '#efe6d6']];
+  const STYLES = {
+    girl: [['bob', 'Shoulder bob'], ['long', 'Long'], ['ponytail', 'Ponytail'], ['twintails', 'Twin tails']],
+    boy: [['short', 'Short'], ['spiky', 'Spiky'], ['bob', 'Shoulder length']],
+  };
+  const DRESSES = {
+    girl: [['mesh', 'Mesh gown'], ['long', 'Long gown'], ['balloon', 'Balloon'], ['aline', 'A-line'], ['mermaid', 'Mermaid']],
+    boy: [['suit', 'Suit'], ['shirt', 'Shirt & braces']],
+  };
+  const TEXT_FIELDS = [
+    ['line', 'Top line'], ['greeting', 'Greeting'], ['name', 'Name'], ['ending', 'After the name'],
+    ['degree', 'Degree'], ['uni', 'University'], ['message', 'Your message'], ['tag1', 'Tag line 1'], ['tag2', 'Tag line 2'],
   ];
 
   const DEFAULT = {
     step: 0,
     flowers: [],
     paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
-    char: { gender: 'girl', skin: '#8a5638', hairStyle: 'bob', hair: '#1b1513', tips: '#3d8bff', outfit: '#1d1a22' },
+    char: { gender: 'girl', skin: '#8f5b3d', eyes: '#4a2a14', hairStyle: 'bob', hair: '#1b1513', tips: '#3d8bff', dress: 'mesh', outfit: '#1d1a22' },
+    texts: {
+      line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
+      degree: 'BSc (Hons) Applied Computing', uni: 'University of Mauritius',
+      message: '', tag1: 'Class of', tag2: YEAR,
+    },
   };
 
   let state;
   try { state = Object.assign({}, DEFAULT, JSON.parse(localStorage.getItem('gf-state') || '{}')); }
   catch { state = Object.assign({}, DEFAULT); }
   state.char = Object.assign({}, DEFAULT.char, state.char);
+  state.texts = Object.assign({}, DEFAULT.texts, state.texts);
+  // older saves
+  const legacyName = (() => { try { return localStorage.getItem('gf-name'); } catch { return null; } })();
+  if (legacyName && state.texts.name === DEFAULT.texts.name) state.texts.name = legacyName;
+  const fromUrl = new URLSearchParams(location.search).get('name');
+  if (fromUrl) state.texts.name = fromUrl.slice(0, 40);
+  if (!STYLES[state.char.gender].some(([v]) => v === state.char.hairStyle)) state.char.hairStyle = STYLES[state.char.gender][0][0];
+  if (!DRESSES[state.char.gender].some(([v]) => v === state.char.dress)) state.char.dress = DRESSES[state.char.gender][0][0];
+  if (state.step > CELEBRATE) state.step = CELEBRATE;
+
   const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* private mode */ } };
 
   const tray = document.getElementById('studio');
@@ -89,12 +98,14 @@
     </svg>`;
   }
 
-  // ---------- panels ----------
-  const swatches = (list, value, key, extra = '') => `
+  // ---------- building blocks ----------
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+
+  const swatches = (list, value, key) => `
     <div class="swatches" role="radiogroup">
       ${list.map(([label, c]) => `
         <button class="swatch${c === value ? ' is-on' : ''}${c === 'none' ? ' swatch--none' : ''}" role="radio"
-          aria-checked="${c === value}" data-key="${key}" data-value="${c}" title="${label}" ${extra}
+          aria-checked="${c === value}" data-key="${key}" data-value="${c}" title="${label}"
           style="--c:${c === 'none' ? 'transparent' : c}"><span class="sr">${label}</span></button>`).join('')}
     </div>`;
 
@@ -107,6 +118,7 @@
     <button class="chip chip--toggle${state[key] ? ' is-on' : ''}" role="switch" aria-checked="${!!state[key]}" data-toggle="${key}">
       <span class="dot"></span>${label}</button>`;
 
+  // ---------- panels ----------
   function renderPanel() {
     const s = state.step;
     tabs.forEach((t, i) => { t.classList.toggle('is-on', i === s); t.setAttribute('aria-selected', i === s); });
@@ -140,14 +152,28 @@
           </div>
         </div>`;
     } else if (s === 2) {
+      const girl = c.gender === 'girl';
       panel.innerHTML = `
         <div class="rows">
           <div class="row"><span class="row__label">Graduate</span>${chips([['girl', 'Girl'], ['boy', 'Boy']], c.gender, 'gender')}</div>
           <div class="row"><span class="row__label">Skin</span>${swatches(SKINS, c.skin, 'skin')}</div>
-          <div class="row"><span class="row__label">Hair</span>${chips(STYLES, c.hairStyle, 'hairStyle')}</div>
-          <div class="row"><span class="row__label">Colour</span>${swatches(HAIRS, c.hair, 'hair')}</div>
+          <div class="row"><span class="row__label">Eyes</span>${swatches(EYES, c.eyes, 'eyes')}</div>
+          <div class="row"><span class="row__label">Hair</span>${chips(STYLES[c.gender], c.hairStyle, 'hairStyle')}</div>
+          <div class="row"><span class="row__label">Hair colour</span>${swatches(HAIRS, c.hair, 'hair')}</div>
           <div class="row"><span class="row__label">Tips</span>${swatches(TIPS, c.tips, 'tips')}</div>
-          <div class="row"><span class="row__label">${c.gender === 'girl' ? 'Dress' : 'Suit'}</span>${swatches(OUTFITS, c.outfit, 'outfit')}</div>
+          <div class="row"><span class="row__label">${girl ? 'Dress' : 'Outfit'}</span>${chips(DRESSES[c.gender], c.dress, 'dress')}</div>
+          <div class="row"><span class="row__label">Colour</span>${swatches(OUTFITS, c.outfit, 'outfit')}</div>
+        </div>`;
+    } else if (s === 3) {
+      panel.innerHTML = `
+        <div class="fields">
+          ${TEXT_FIELDS.map(([k, label]) => `
+            <label class="field${k === 'message' ? ' field--wide' : ''}">
+              <span>${label}</span>
+              <input type="text" data-text="${k}" value="${esc(state.texts[k])}" maxlength="${k === 'message' ? 120 : 48}"
+                ${k === 'message' ? 'placeholder="Optional, e.g. So proud of you!"' : ''}>
+            </label>`).join('')}
+          <button class="chip field__reset" data-reset-text>↺ Original words</button>
         </div>`;
     } else {
       panel.innerHTML = `<p class="panel__lead panel__lead--centre">Tap your graduate to throw the cap 🎓 · tap a flower to make it twirl</p>`;
@@ -155,7 +181,22 @@
     apply();
   }
 
-  // ---------- apply state to the scene ----------
+  // ---------- apply state to the page and scene ----------
+  function applyTexts() {
+    const t = state.texts;
+    document.getElementById('tLine').textContent = t.line;
+    document.getElementById('tGreeting').textContent = t.greeting;
+    document.getElementById('name').textContent = t.name;
+    document.getElementById('tEnding').textContent = t.ending;
+    document.getElementById('tDegree').textContent = t.degree;
+    document.getElementById('tUni').textContent = t.uni;
+    const msg = document.getElementById('tMessage');
+    msg.textContent = t.message;
+    msg.hidden = !t.message.trim();
+    document.title = `${t.greeting} ${t.name}${t.ending} 🌻`.trim();
+    window.bouquet3d?.setTag(t.tag1, t.tag2);
+  }
+
   function apply() {
     const b = window.bouquet3d;
     if (b) {
@@ -165,10 +206,10 @@
       b.setLights(state.lights);
       b.setFillers({ babys: state.babys, euca: state.euca });
     }
+    applyTexts();
     hint.classList.toggle('is-shown', state.flowers.length === 0 && state.step === 0);
-    const showChar = state.step >= 2;
     window.character?.render(state.char);
-    window.character?.show(showChar);
+    window.character?.show(state.step >= 2);
     document.body.dataset.step = state.step;
     layoutView();
     save();
@@ -177,22 +218,20 @@
   /** Shift the 3D picture so the bouquet sits in the free space. */
   function layoutView() {
     const b = window.bouquet3d;
-    if (!b) return;
     const header = document.querySelector('.title').getBoundingClientRect();
     const trayBox = tray.getBoundingClientRect();
     const h = window.innerHeight, w = window.innerWidth;
-    const top = header.bottom, bottom = trayBox.top;
     document.body.style.setProperty('--tray', `${h - trayBox.top}px`);
-    const y = (h - (top + bottom)) / 2;          // move centre of free area to the middle
-    const wide = w > 760;
-    const x = state.step >= 2 && wide ? w * 0.12 : 0;
+    if (!b) return;
+    const y = (h - (header.bottom + trayBox.top)) / 2;
+    const x = state.step >= 2 && w > 760 ? w * 0.12 : 0;
     b.setView({ x, y });
   }
 
   // ---------- events ----------
   tabs.forEach((t, i) => t.addEventListener('click', () => {
     state.step = i;
-    if (i === 3) window.bouquet3d?.regrow();
+    if (i === CELEBRATE) window.bouquet3d?.regrow();
     renderPanel();
   }));
 
@@ -212,13 +251,17 @@
       return renderPanel();
     }
     if (e.target.closest('[data-clear]')) { state.flowers = []; return renderPanel(); }
+    if (e.target.closest('[data-reset-text]')) { state.texts = Object.assign({}, DEFAULT.texts); return renderPanel(); }
 
     const sw = e.target.closest('[data-key]');
     if (sw) {
       const { key, value } = sw.dataset;
       if (key in state.char) {
         state.char[key] = value;
-        if (key === 'gender') state.char.hairStyle = value === 'girl' ? 'bob' : 'short';
+        if (key === 'gender') {
+          state.char.hairStyle = STYLES[value][0][0];
+          state.char.dress = DRESSES[value][0][0];
+        }
       } else {
         state[key] = value;
       }
@@ -226,6 +269,16 @@
     }
     const tg = e.target.closest('[data-toggle]');
     if (tg) { state[tg.dataset.toggle] = !state[tg.dataset.toggle]; return renderPanel(); }
+  });
+
+  // live typing in the Words step
+  panel.addEventListener('input', (e) => {
+    const k = e.target.dataset.text;
+    if (!k) return;
+    state.texts[k] = e.target.value;
+    applyTexts();
+    layoutView();
+    save();
   });
 
   panel.addEventListener('keydown', (e) => {
@@ -259,20 +312,6 @@
       s.addEventListener('animationend', () => s.remove());
     }
   };
-
-  // ---------- name ----------
-  const nameEl = document.getElementById('name');
-  const fromUrl = new URLSearchParams(location.search).get('name');
-  const savedName = (() => { try { return localStorage.getItem('gf-name'); } catch { return null; } })();
-  if (fromUrl) nameEl.textContent = fromUrl.slice(0, 30);
-  else if (savedName) nameEl.textContent = savedName;
-  nameEl.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameEl.blur(); } });
-  nameEl.addEventListener('blur', () => {
-    const v = nameEl.textContent.trim().slice(0, 30) || 'Graduate';
-    nameEl.textContent = v;
-    try { localStorage.setItem('gf-name', v); } catch { /* private mode */ }
-  });
-  document.getElementById('year').textContent = new Date().getFullYear();
 
   window.addEventListener('resize', layoutView);
   document.addEventListener('bouquet3d-ready', apply);

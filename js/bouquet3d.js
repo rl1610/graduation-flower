@@ -214,14 +214,20 @@
     return colourTex(c);
   }
 
+  const tagText = ['Class of', String(new Date().getFullYear())];
   function tagTexture() {
     const [c, g] = makeCanvas(256, 140);
     g.fillStyle = '#fff6e3'; g.fillRect(0, 0, 256, 140);
     g.strokeStyle = '#d9a93f'; g.lineWidth = 6; g.strokeRect(6, 6, 244, 128);
-    g.fillStyle = '#8a5212'; g.font = '700 40px "Dancing Script", cursive'; g.textAlign = 'center';
-    g.fillText('Class of', 128, 58);
-    g.fillStyle = '#1f2a44'; g.font = '700 46px "Playfair Display", serif';
-    g.fillText(String(new Date().getFullYear()), 128, 112);
+    g.textAlign = 'center';
+    const fit = (text, font, size, max) => {
+      let s = size;
+      do { g.font = `700 ${s}px ${font}`; s -= 2; } while (g.measureText(text).width > max && s > 12);
+    };
+    g.fillStyle = '#8a5212'; fit(tagText[0], '"Dancing Script", cursive', 40, 226);
+    g.fillText(tagText[0], 128, 58);
+    g.fillStyle = '#1f2a44'; fit(tagText[1], '"Playfair Display", serif', 46, 226);
+    g.fillText(tagText[1], 128, 112);
     return colourTex(c);
   }
 
@@ -943,6 +949,13 @@
     setLights(on) { opts.lights = on; lightsGroup.visible = on; },
     setFillers(o) { Object.assign(opts, o); if (W) { fillGroup.clear(); extras.remove(fillGroup); buildFillers(); } },
     setView(v) { view.x = v.x || 0; view.y = v.y || 0; },
+    setTag(a, b) {
+      if (a === tagText[0] && b === tagText[1]) return;
+      tagText[0] = a; tagText[1] = b;
+      const old = MAT.tag.map;
+      MAT.tag.map = tagTexture(); MAT.tag.needsUpdate = true;
+      old.dispose();
+    },
   };
 
   window.addEventListener('resize', resize);

@@ -9,24 +9,29 @@ Double-click `index.html`. It needs an internet connection to load
 Three.js and the fonts.
 
 ## How it works
-A tray at the bottom has four steps:
+A tray at the bottom has five steps:
 
 1. **Flowers**: tap sunflowers, mini sunflowers, red or blush roses, daisies
    and tulips to add them (up to 18); tap − to take one out. The bouquet
    arranges itself and each new flower grows and opens in 3D.
 2. **Bouquet**: paper colour, ribbon colour, fairy lights, baby's breath, eucalyptus.
-3. **Graduate**: girl or boy, skin tone, hair style, hair colour, coloured tips,
-   dress or suit colour. A Pixar-style character that blinks and breathes.
-4. **Celebrate**: tap the graduate to throw the cap into the sky.
+3. **Graduate**: an anime-style character. Girl or boy, skin tone, eye colour,
+   hair style (shoulder bob, long, ponytail, twin tails, short, spiky), hair
+   colour, coloured tips, and the outfit: mesh gown (long, ankle-length, spaghetti
+   straps, sheer lace-edged mesh midriff), long gown, balloon, A-line or mermaid
+   dress; suit or shirt & braces. Any outfit colour.
+4. **Words**: change every line: top line, greeting, name, the text after the
+   name, degree, university, a personal message and the two lines on the bouquet tag.
+5. **Celebrate**: tap the graduate to throw the cap into the sky.
 
 Move over a flower to feel it lean towards you and open wider; tap it to make
 it twirl; drag to turn the bouquet. Choices are remembered in the browser.
-Click the name to change it, or open `index.html?name=Your%20Name`.
+Opening `index.html?name=Your%20Name` sets the name.
 
 ## Files
 - `index.html`: the page
 - `css/style.css`: layout, studio tray and character animations
 - `js/bouquet3d.js`: the 3D bouquet (Three.js)
-- `js/character.js`: the customisable graduate
-- `js/studio.js`: the four-step studio and saved choices
+- `js/character.js`: the anime-style graduate
+- `js/studio.js`: the five-step studio and saved choices
 - `js/magic.js`: sparkle bursts
