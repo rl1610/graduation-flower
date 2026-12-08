@@ -67,22 +67,29 @@
   try { photo = localStorage.getItem('gf-photo'); } catch { /* private mode */ }
   let cartoon = null;       // the animated version, made from the photo when needed
   let making = false;
+  let makingMsg = '';
 
   function shownPhoto() {
     return state.photoStyle === 'cartoon' && cartoon ? cartoon : photo;
   }
 
+  /** Animated portrait: the AI painter in the browser; the simple filter if it can't load. */
   function makeCartoon() {
-    if (!photo || cartoon || making || !window.cartoonify) return;
+    if (!photo || cartoon || making) return;
     making = true;
+    makingMsg = 'Getting ready…';
     if (state.step === 2) renderPanel();
-    // let the "making" message paint before the heavy work
-    setTimeout(() => {
-      window.cartoonify(photo)
-        .then((url) => { cartoon = url; })
-        .catch(() => { flash('Could not make the animated version'); state.photoStyle = 'original'; })
-        .finally(() => { making = false; renderPanel(); });
-    }, 60);
+    const status = (msg) => {
+      makingMsg = msg;
+      const el = panel.querySelector('.making');
+      if (el) el.textContent = msg;
+    };
+    const fallback = () => (window.cartoonify ? window.cartoonify(photo) : Promise.reject(new Error('no filter')));
+    const ai = window.animeify ? window.animeify(photo, status) : Promise.reject(new Error('no AI'));
+    ai.catch(() => { flash('The AI painter could not load, so a simpler filter was used'); return fallback(); })
+      .then((url) => { cartoon = url; })
+      .catch(() => { flash('Could not make the animated version'); state.photoStyle = 'original'; })
+      .finally(() => { making = false; renderPanel(); });
   }
 
   const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* full or private */ } };
@@ -224,7 +231,7 @@
           </label>
           <div class="rows">
             ${photo ? `<div class="row"><span class="row__label">Style</span>${chips(PHOTO_STYLES, state.photoStyle, 'photoStyle')}
-              ${making ? '<span class="making">Making your animated photo…</span>' : ''}</div>
+              ${making ? `<span class="making">${makingMsg}</span>` : ''}</div>
             <div class="row"><span class="row__label">Motion</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>` : ''}
             <div class="row"><span class="row__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
             ${photo ? '<div class="row"><span class="row__label"></span><button class="chip" data-remove-photo>Remove photo</button></div>' : ''}
