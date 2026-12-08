@@ -1,31 +1,32 @@
 # Graduation Flower 🌻
 
-A magical **3D** sunflower bouquet for a graduate of BSc (Hons) Applied
-Computing, University of Mauritius, built with Three.js. Everything is
-made in code; there are no image or 3D model files.
+Build a magical **3D graduation bouquet** and your own graduate, for a
+BSc (Hons) Applied Computing graduate of the University of Mauritius.
+Made with Three.js; everything is drawn in code, with no image or model files.
 
 ## Open it
-Double-click `index.html`. It needs an internet connection the first time,
-to load Three.js and the fonts.
+Double-click `index.html`. It needs an internet connection to load
+Three.js and the fonts.
 
-## What it does
-- 12 sunflowers grow and open in 3D: curved, veined petals in three layers,
-  green bracts, a seed head that goes from green to brown to gold, stems,
-  leaves, eucalyptus and baby's breath.
-- Kraft and cream paper wrap, a satin bow with a "Class of" tag, and glowing
-  fairy lights spiralling round the paper.
-- Twilight sky with twinkling stars, fireflies, magic dust and a soft glow (bloom).
-- **Drag** to turn the bouquet (it turns slowly by itself), **tap a sunflower**
-  to make it twirl, **Grow it again** to replay.
-- **Throw your cap**: the graduate throws her cap into the air with a
-  sparkle trail, then petals, sunflowers and caps fall.
-- Click the name to change it (it's remembered), or open
-  `index.html?name=Your%20Name`.
+## How it works
+A tray at the bottom has four steps:
+
+1. **Flowers**: tap sunflowers, mini sunflowers, red or blush roses, daisies
+   and tulips to add them (up to 18); tap − to take one out. The bouquet
+   arranges itself and each new flower grows and opens in 3D.
+2. **Bouquet**: paper colour, ribbon colour, fairy lights, baby's breath, eucalyptus.
+3. **Graduate**: girl or boy, skin tone, hair style, hair colour, coloured tips,
+   dress or suit colour. A Pixar-style character that blinks and breathes.
+4. **Celebrate**: tap the graduate to throw the cap into the sky.
+
+Move over a flower to feel it lean towards you and open wider; tap it to make
+it twirl; drag to turn the bouquet. Choices are remembered in the browser.
+Click the name to change it, or open `index.html?name=Your%20Name`.
 
 ## Files
 - `index.html`: the page
-- `css/style.css`: layout, text and animations
+- `css/style.css`: layout, studio tray and character animations
 - `js/bouquet3d.js`: the 3D bouquet (Three.js)
-- `js/magic.js`: sparkle bursts (canvas)
-- `js/girl.js`: the cap-toss scene
-- `js/ui.js`: name, buttons and falling petals
+- `js/character.js`: the customisable graduate
+- `js/studio.js`: the four-step studio and saved choices
+- `js/magic.js`: sparkle bursts
