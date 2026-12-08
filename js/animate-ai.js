@@ -122,7 +122,7 @@
             `${who}, smiling happily, celebrating graduation, wearing a graduation cap, cute 3D animated movie character, big expressive eyes, upper body portrait`,
             'nsfw, lowres, bad anatomy, bad hands, text, error, missing fingers, extra digit, cropped, worst quality, low quality, jpeg artifacts, signature, watermark, blurry',
             'Disney Charactor',
-            30,   // steps
+            24,   // steps (fewer steps = less of the free daily GPU time)
             20,   // style strength (%)
             1,    // pictures
             5,    // guidance
