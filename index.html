@@ -4,19 +4,26 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Graduation Flower 🌻</title>
-  <meta name="description" content="A magical sunflower bouquet for a graduate, grown in code.">
+  <meta name="description" content="A 3D sunflower bouquet for a graduate, grown in code.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌻</text></svg>">
+
+  <!-- Three.js (3D) from a CDN -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
 </head>
-<body>
-  <!-- Twilight sky, light beams and the magic particles (canvas) -->
-  <div class="sky" aria-hidden="true">
-    <div class="rays"></div>
-    <div class="glow"></div>
-  </div>
+<body data-scene="3d">
+  <!-- The 3D bouquet fills the screen; drag to turn it -->
+  <canvas id="scene3d" class="scene3d" aria-label="A 3D bouquet of sunflowers in kraft paper with fairy lights and a navy bow. Drag to turn it."></canvas>
   <canvas id="magic" class="magic" aria-hidden="true"></canvas>
 
   <main class="stage">
@@ -31,21 +38,18 @@
       <p class="uni">University of Mauritius</p>
     </header>
 
-    <div class="bouquet-wrap" id="bouquetWrap">
-      <svg id="bouquet" class="bouquet" viewBox="0 0 600 780"
-           xmlns="http://www.w3.org/2000/svg" role="img"
-           aria-label="A glowing bouquet of sunflowers wrapped in kraft paper, with fairy lights, a graduation cap and a navy and gold bow"></svg>
-    </div>
+    <p class="loading" id="loading">Growing your sunflowers…</p>
 
-    <p class="note">
-      You worked so hard for this. Like a sunflower, you kept turning towards the light.
-    </p>
-
-    <div class="actions">
-      <button class="btn" id="celebrate">🎓 Throw your cap</button>
-      <button class="btn btn--ghost" id="replay">🌱 Grow it again</button>
-    </div>
-    <p class="hint">Tip: tap a sunflower, or click the name to change it.</p>
+    <footer class="bottom">
+      <p class="note">
+        You worked so hard for this. Like a sunflower, you kept turning towards the light.
+      </p>
+      <div class="actions">
+        <button class="btn" id="celebrate">🎓 Throw your cap</button>
+        <button class="btn btn--ghost" id="replay">🌱 Grow it again</button>
+      </div>
+      <p class="hint">Drag to turn the bouquet · tap a sunflower · click the name to change it</p>
+    </footer>
   </main>
 
   <!-- The cap toss -->
@@ -57,7 +61,8 @@
   <div class="confetti" id="confetti" aria-hidden="true"></div>
 
   <script src="js/magic.js"></script>
-  <script src="js/sunflowers.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/bouquet3d.js"></script>
   <script src="js/girl.js"></script>
 </body>
 </html>

@@ -74,6 +74,8 @@
   function seed() {
     stars.length = 0;
     flies.length = 0;
+    // The 3D scene draws its own stars and fireflies.
+    if (document.body.dataset.scene === '3d') return;
     const nStars = Math.round((W * H) / 9000);
     for (let i = 0; i < nStars; i++) {
       stars.push({
