@@ -1,10 +1,11 @@
 /*
- * The studio: five steps in a tray at the bottom of the screen.
+ * The studio: five steps in a side panel that can be opened and closed.
  *   1. Flowers   pick flowers and their colours
  *   2. Bouquet   paper, ribbon, fairy lights, fillers
- *   3. Photo     add a photo of the graduate: as it is or animated, still or gently moving
+ *   3. Photo     add a photo of the graduate: as it is, or as a 3D animated character
+ *                (Google's Gemini image AI, with the user's own key); still or gently moving
  *   4. Words     every line of text, including the bouquet tag
- *   5. Celebrate the tray tucks away; real petals fall
+ *   5. Celebrate real petals fall; tap the photo for more
  * Choices (and the photo) are remembered in this browser.
  */
 (function () {
@@ -44,7 +45,7 @@
     step: 0,
     flowers: [],
     paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
-    frame: 'polaroid', photoStyle: 'original', photoMotion: 'still',
+    frame: 'polaroid', photoStyle: 'original', photoMotion: 'still', panelOpen: null,
     texts: {
       line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
       degree: 'BSc (Hons) Applied Computing', uni: 'University of Mauritius',
@@ -63,19 +64,21 @@
   if (state.step > CELEBRATE) state.step = CELEBRATE;
   if (!FRAMES.some(([v]) => v === state.frame)) state.frame = 'polaroid';
 
-  let photo = null;
-  try { photo = localStorage.getItem('gf-photo'); } catch { /* private mode */ }
-  let cartoon = null;       // the animated version, made from the photo when needed
-  let making = false;
-  let makingMsg = '';
+  let photo = null, cartoon = null, aiKey = '';
+  try {
+    photo = localStorage.getItem('gf-photo');
+    cartoon = localStorage.getItem('gf-photo-anim');
+    aiKey = localStorage.getItem('gf-ai-key') || '';
+  } catch { /* private mode */ }
+  let making = false, makingMsg = '', aiError = '';
 
   function shownPhoto() {
     return state.photoStyle === 'cartoon' && cartoon ? cartoon : photo;
   }
 
-  /** Animated portrait: the AI painter in the browser; the simple filter if it can't load. */
+  /** Animated character, made by Google's Gemini image AI (needs the user's key). */
   function makeCartoon() {
-    if (!photo || cartoon || making) return;
+    if (!photo || cartoon || making || aiError || !aiKey || !window.animateCharacter) return;
     making = true;
     makingMsg = 'Getting ready…';
     if (state.step === 2) renderPanel();
@@ -84,17 +87,20 @@
       const el = panel.querySelector('.making');
       if (el) el.textContent = msg;
     };
-    const fallback = () => (window.cartoonify ? window.cartoonify(photo) : Promise.reject(new Error('no filter')));
-    const ai = window.animeify ? window.animeify(photo, status) : Promise.reject(new Error('no AI'));
-    ai.catch(() => { flash('The AI painter could not load, so a simpler filter was used'); return fallback(); })
-      .then((url) => { cartoon = url; })
-      .catch(() => { flash('Could not make the animated version'); state.photoStyle = 'original'; })
+    window.animateCharacter(photo, aiKey, status)
+      .then((url) => {
+        cartoon = url;
+        try { localStorage.setItem('gf-photo-anim', url); } catch { /* too large to keep */ }
+      })
+      .catch((e) => { aiError = e.message || 'The AI could not make the picture'; })
       .finally(() => { making = false; renderPanel(); });
   }
 
   const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* full or private */ } };
 
   const tray = document.getElementById('studio');
+  const toggleBtn = document.getElementById('panelToggle');
+  const closeBtn = document.getElementById('panelClose');
   const tabs = tray.querySelectorAll('.tab');
   const panel = document.getElementById('panel');
   const hint = document.getElementById('emptyHint');
@@ -222,6 +228,30 @@
           </div>
         </div>`;
     } else if (s === 2) {
+      const anim = state.photoStyle === 'cartoon';
+      let aiBlock = '';
+      if (photo && anim) {
+        if (!aiKey) {
+          aiBlock = `
+            <div class="ai-box">
+              <p><b>Animated</b> uses Google's Gemini image AI to turn the photo into a 3D animated character.
+              Paste a Google AI key (create one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>).
+              Each picture costs a few cents on that Google account, and the photo is sent to Google to be transformed.
+              The key is kept only in this browser.</p>
+              <div class="ai-box__row">
+                <input type="password" id="aiKeyInput" placeholder="Paste your Google AI key" autocomplete="off" spellcheck="false">
+                <button class="chip is-on" data-save-key>Save key</button>
+              </div>
+            </div>`;
+        } else if (making) {
+          aiBlock = `<div class="ai-box"><span class="making">${makingMsg}</span></div>`;
+        } else if (aiError) {
+          aiBlock = `<div class="ai-box ai-box--error"><p>${esc(aiError)}</p>
+            <div class="chips"><button class="chip is-on" data-retry>Try again</button><button class="chip" data-forget-key>Change key</button></div></div>`;
+        } else if (cartoon) {
+          aiBlock = `<div class="chips"><button class="chip" data-remake>Make a new version</button><button class="chip" data-forget-key>Remove key</button></div>`;
+        }
+      }
       panel.innerHTML = `
         <div class="photo-panel">
           <label class="upload">
@@ -229,14 +259,13 @@
             ${photo ? `<img src="${shownPhoto()}" alt="">` : '<span class="upload__plus">+</span>'}
             <span>${photo ? 'Change photo' : 'Add a photo of the graduate'}</span>
           </label>
-          <div class="rows">
-            ${photo ? `<div class="row"><span class="row__label">Style</span>${chips(PHOTO_STYLES, state.photoStyle, 'photoStyle')}
-              ${making ? `<span class="making">${makingMsg}</span>` : ''}</div>
-            <div class="row"><span class="row__label">Motion</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>` : ''}
-            <div class="row"><span class="row__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
-            ${photo ? '<div class="row"><span class="row__label"></span><button class="chip" data-remove-photo>Remove photo</button></div>' : ''}
-            <p class="panel__note">The photo stays on this device. It is not uploaded anywhere.</p>
-          </div>
+          ${photo ? `
+          <div class="group"><span class="group__label">Style</span>${chips(PHOTO_STYLES, state.photoStyle, 'photoStyle')}</div>
+          ${aiBlock}
+          <div class="group"><span class="group__label">Motion</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>` : ''}
+          <div class="group"><span class="group__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
+          ${photo ? '<button class="chip" data-remove-photo>Remove photo</button>' : ''}
+          <p class="panel__note">${anim && photo ? 'Your original photo stays on this device; only the Animated version is made by Google.' : 'The photo stays on this device. It is not uploaded anywhere.'}</p>
         </div>`;
       panel.querySelector('#photoInput').addEventListener('change', onPhoto);
     } else if (s === 3) {
@@ -272,6 +301,8 @@
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       photo = c.toDataURL('image/jpeg', 0.88);
       cartoon = null;
+      aiError = '';
+      try { localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
       URL.revokeObjectURL(url);
       try { localStorage.setItem('gf-photo', photo); } catch { flash('Photo added (too large to remember after closing)'); }
       renderPanel();
@@ -318,17 +349,30 @@
     save();
   }
 
-  /** Shift the 3D picture so the bouquet sits in the free space (and beside the photo). */
+  /** Open or close the side panel. */
+  function setPanel(open) {
+    state.panelOpen = open;
+    document.body.classList.toggle('panel-open', open);
+    tray.setAttribute('aria-hidden', String(!open));
+    toggleBtn.setAttribute('aria-expanded', String(open));
+    layoutView();
+    save();
+  }
+
+  /** Shift the 3D picture so the bouquet sits in the free space between the photo and the panel. */
   function layoutView() {
     const b = window.bouquet3d;
     const header = document.querySelector('.title').getBoundingClientRect();
-    const trayBox = tray.getBoundingClientRect();
     const h = window.innerHeight, w = window.innerWidth;
-    document.body.style.setProperty('--tray', `${h - trayBox.top}px`);
+    const wide = w > 760;
+    const panelW = state.panelOpen && wide ? tray.getBoundingClientRect().width + 16 : 0;
+    const photoShown = photo && state.step >= 2 && wide;
+    const left = photoShown ? Math.min(w * 0.3, 360) : 0;
+    const right = w - panelW;
+    document.body.style.setProperty('--free-left', `${left}px`);
+    document.body.style.setProperty('--free-right', `${panelW}px`);
     if (!b) return;
-    const y = (h - (header.bottom + trayBox.top)) / 2;
-    const x = photo && state.step >= 2 && w > 760 ? w * 0.12 : 0;
-    b.setView({ x, y });
+    b.setView({ x: (left + right) / 2 - w / 2, y: (h - (header.bottom + h)) / 2 + 10 });
   }
 
   // ---------- events ----------
@@ -357,10 +401,30 @@
     }
     if (e.target.closest('[data-clear]')) { state.flowers = []; return renderPanel(); }
     if (e.target.closest('[data-reset-text]')) { state.texts = Object.assign({}, DEFAULT.texts); return renderPanel(); }
+    if (e.target.closest('[data-save-key]')) {
+      const v = (panel.querySelector('#aiKeyInput')?.value || '').trim();
+      if (!v) return flash('Paste your key first');
+      aiKey = v;
+      aiError = '';
+      try { localStorage.setItem('gf-ai-key', v); } catch { /* private mode */ }
+      return renderPanel();
+    }
+    if (e.target.closest('[data-forget-key]')) {
+      aiKey = '';
+      aiError = '';
+      try { localStorage.removeItem('gf-ai-key'); } catch { /* ignore */ }
+      return renderPanel();
+    }
+    if (e.target.closest('[data-retry]')) { aiError = ''; return renderPanel(); }
+    if (e.target.closest('[data-remake]')) {
+      cartoon = null;
+      try { localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
+      return renderPanel();
+    }
     if (e.target.closest('[data-remove-photo]')) {
       photo = null;
       cartoon = null;
-      try { localStorage.removeItem('gf-photo'); } catch { /* ignore */ }
+      try { localStorage.removeItem('gf-photo'); localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
       return renderPanel();
     }
     const sw = e.target.closest('[data-key]');
@@ -393,7 +457,12 @@
     flashTimer = setTimeout(() => el.classList.remove('is-shown'), 2400);
   }
 
+  toggleBtn.addEventListener('click', () => setPanel(!state.panelOpen));
+  closeBtn.addEventListener('click', () => setPanel(false));
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && state.panelOpen) setPanel(false); });
   window.addEventListener('resize', layoutView);
   document.addEventListener('bouquet3d-ready', apply);
+  if (typeof state.panelOpen !== 'boolean') state.panelOpen = window.innerWidth > 760;
   renderPanel();
+  setPanel(state.panelOpen);
 })();

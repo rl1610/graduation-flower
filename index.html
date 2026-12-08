@@ -44,8 +44,15 @@
     </div>
   </figure>
 
-  <!-- The studio -->
-  <section class="studio" id="studio" data-step="0" aria-label="Create your bouquet">
+  <!-- The studio: a side panel that opens and closes -->
+  <button class="panel-toggle" id="panelToggle" aria-controls="studio" aria-expanded="true">
+    <span class="panel-toggle__icon">✿</span><span class="panel-toggle__text">Customise</span>
+  </button>
+  <aside class="studio" id="studio" data-step="0" aria-label="Create your bouquet">
+    <div class="studio__head">
+      <h2>Your bouquet</h2>
+      <button class="studio__close" id="panelClose" aria-label="Close the panel">✕</button>
+    </div>
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab"><b>1</b> Flowers</button>
       <button class="tab" role="tab"><b>2</b> Bouquet</button>
@@ -54,12 +61,11 @@
       <button class="tab" role="tab"><b>5</b> Celebrate</button>
     </nav>
     <div class="panel" id="panel"></div>
-  </section>
+  </aside>
 
   <div class="flash" id="flash" role="status" aria-live="polite"></div>
 
-  <script src="js/cartoon.js"></script>
-  <script src="js/anime.js"></script>
+  <script src="js/animate-ai.js"></script>
   <script src="js/bouquet3d.js"></script>
   <script src="js/studio.js"></script>
 </body>
