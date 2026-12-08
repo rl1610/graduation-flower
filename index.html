@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Graduation Flower 🌻</title>
-  <meta name="description" content="Build a magical 3D graduation bouquet and your own graduate.">
+  <meta name="description" content="Build a realistic 3D graduation bouquet.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -23,8 +23,7 @@
 </head>
 <body data-scene="3d" data-step="0">
   <!-- The 3D bouquet fills the screen; drag to turn it, touch a flower to feel it -->
-  <canvas id="scene3d" class="scene3d" aria-label="Your 3D bouquet. Drag to turn it; tap a flower to make it twirl."></canvas>
-  <canvas id="magic" class="magic" aria-hidden="true"></canvas>
+  <canvas id="scene3d" class="scene3d" aria-label="Your 3D bouquet. Drag to turn it; touch a flower and it sways."></canvas>
 
   <header class="title">
     <p class="eyebrow"><span id="tLine">Class of 2026</span></p>
@@ -37,18 +36,20 @@
   <p class="loading" id="loading">Growing your garden…</p>
   <p class="empty-hint" id="emptyHint">Your bouquet is waiting.<br>Pick flowers below to fill it 🌻</p>
 
-  <!-- The graduate -->
-  <div class="character" id="character">
-    <svg id="characterSvg" viewBox="0 0 320 700" xmlns="http://www.w3.org/2000/svg" role="img"
-         aria-label="Your graduate"></svg>
-  </div>
+  <!-- Photo of the graduate -->
+  <figure class="photo" id="photo" data-frame="polaroid">
+    <div class="photo__frame">
+      <img id="photoImg" alt="The graduate">
+      <figcaption id="photoCaption"></figcaption>
+    </div>
+  </figure>
 
   <!-- The studio -->
   <section class="studio" id="studio" data-step="0" aria-label="Create your bouquet">
     <nav class="tabs" role="tablist">
       <button class="tab" role="tab"><b>1</b> Flowers</button>
       <button class="tab" role="tab"><b>2</b> Bouquet</button>
-      <button class="tab" role="tab"><b>3</b> Graduate</button>
+      <button class="tab" role="tab"><b>3</b> Photo</button>
       <button class="tab" role="tab"><b>4</b> Words</button>
       <button class="tab" role="tab"><b>5</b> Celebrate</button>
     </nav>
@@ -56,10 +57,7 @@
   </section>
 
   <div class="flash" id="flash" role="status" aria-live="polite"></div>
-  <div class="confetti" id="confetti" aria-hidden="true"></div>
 
-  <script src="js/magic.js"></script>
-  <script src="js/character.js"></script>
   <script src="js/bouquet3d.js"></script>
   <script src="js/studio.js"></script>
 </body>

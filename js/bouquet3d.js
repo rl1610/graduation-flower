@@ -1,7 +1,8 @@
 /*
  * The 3D bouquet (Three.js), built from the flowers the user picks.
  *
- *   bouquet3d.setFlowers(['sunflower', 'roseRed', ...])
+ *   bouquet3d.setFlowers(['sunflower', 'rose:#b0102a', 'lily:#f07aa6', ...])
+ *   bouquet3d.petalRain()           // real petals fall
  *   bouquet3d.setPaper('#c3925f')   bouquet3d.setRibbon('#1d2a5c')
  *   bouquet3d.setLights(true)       bouquet3d.setFillers({ babys, euca })
  *   bouquet3d.setView({ x, y })     // shift the picture (px) to make room for panels
@@ -34,8 +35,7 @@
   const GOLDEN = Math.PI * (3 - Math.sqrt(5));
   const clamp01 = (x) => Math.max(0, Math.min(1, x));
   const lerp = (a, b, t) => a + (b - a) * t;
-  const easeOutBack = (x) => { const c1 = 1.5, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); };
-  const easeOut = (x) => 1 - Math.pow(1 - x, 3);
+    const easeOut = (x) => 1 - Math.pow(1 - x, 3);
 
   let seed = 20260;
   const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
@@ -236,6 +236,30 @@
   // ---------------------------------------------------------------------
   const sunPetalTex = sunPetalTexture();
   const softPetalTex = softPetalTexture();
+
+  /** Lily petal: green-cream throat, a midrib, optional dark speckles (tinted by colour). */
+  function lilyTexture(spots) {
+    const [c, g] = makeCanvas(128, 512);
+    const grd = g.createLinearGradient(0, 512, 0, 0);
+    grd.addColorStop(0, '#bccf7a');
+    grd.addColorStop(0.2, '#f3f1d6');
+    grd.addColorStop(0.42, '#ffffff');
+    grd.addColorStop(1, '#ffffff');
+    g.fillStyle = grd; g.fillRect(0, 0, 128, 512);
+    g.strokeStyle = 'rgba(170,185,130,0.45)'; g.lineWidth = 4;
+    g.beginPath(); g.moveTo(64, 512); g.lineTo(64, 20); g.stroke();
+    veins(g, 'rgba(150,150,130,', 9);
+    if (spots) {
+      for (let i = 0; i < 150; i++) {
+        const y = 110 + rand() * 300, spread = 40 * (1 - Math.abs(y - 260) / 300);
+        g.fillStyle = `rgba(110,10,40,${0.45 + rand() * 0.4})`;
+        g.beginPath(); g.ellipse(64 + (rand() - 0.5) * 2 * spread, y, 1.2 + rand() * 2.4, 2 + rand() * 3, 0, 0, Math.PI * 2); g.fill();
+      }
+    }
+    return colourTex(c);
+  }
+  const lilyTex = lilyTexture(false);
+  const lilySpotTex = lilyTexture(true);
   const [sunDisc, sunBump] = discTextures({
     base: '#3a210a', seeds: 1100, size: [2.2, 4.6], split: [0.24, 0.86],
     grad: [[0, '#8a9a3a'], [0.16, '#5e6620'], [0.33, '#5a3a12'], [0.84, '#3e220a'], [1, '#7a4a16']],
@@ -266,30 +290,41 @@
     euca: new THREE.MeshStandardMaterial({ color: '#8fae99', roughness: 0.75, side: THREE.DoubleSide }),
   };
 
-  const tintCache = {};
-  function petalMat(colour) {
-    if (tintCache[colour]) return tintCache[colour];
+  // Petal materials: tinted by colour, with a soft velvet sheen; cached.
+  const petalCache = {};
+  function petalMat(colour, tex) {
+    const key = colour + (tex || '');
+    if (petalCache[key]) return petalCache[key];
     const c = new THREE.Color(colour);
-    return (tintCache[colour] = new THREE.MeshStandardMaterial({
-      map: softPetalTex, color: c, side: THREE.DoubleSide, roughness: 0.48,
-      emissive: c.clone().multiplyScalar(0.5), emissiveIntensity: 0.12,
+    return (petalCache[key] = new THREE.MeshPhysicalMaterial({
+      map: tex === 'spots' ? lilySpotTex : tex === 'lily' ? lilyTex : softPetalTex,
+      color: c, side: THREE.DoubleSide, roughness: 0.55,
+      sheen: 0.7, sheenRoughness: 0.45, sheenColor: c.clone().lerp(new THREE.Color('#ffffff'), 0.5),
+      emissive: c.clone().multiplyScalar(0.35), emissiveIntensity: 0.08,
     }));
   }
+  const instMat = new THREE.MeshStandardMaterial({ map: softPetalTex, side: THREE.DoubleSide, roughness: 0.55 });
+  const budMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 });
 
   // ---------------------------------------------------------------------
   // Geometry
   // ---------------------------------------------------------------------
-  /** A petal along +Y from the origin: cupped across, tip curling back. */
-  function petalGeometry(len, width, curl, cup, round) {
-    const geo = new THREE.PlaneGeometry(1, 1, 8, 18);
+  /** A petal along +Y from the origin. shape: 'pointed' | 'round' (or true) | 'wide' | 'lily'. */
+  function petalGeometry(len, width, curl, cup, shape, ruffle = 0, jag = 0) {
+    if (shape === true) shape = 'round';
+    const geo = new THREE.PlaneGeometry(1, 1, 10, 20);
     const p = geo.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), t = p.getY(i) + 0.5;
-      // round = rose/tulip petal (wide, blunt tip); otherwise pointed
-      const prof = round
-        ? Math.pow(Math.sin(Math.PI * Math.min(t * 0.62 + 0.08, 1)), 0.5) * (1 - 0.1 * t)
-        : Math.pow(Math.sin(Math.PI * Math.min(t * 0.97 + 0.03, 1)), 0.62) * (1 - 0.18 * t);
-      p.setXYZ(i, x * width * prof, t * len, Math.pow(x * 2, 2) * width * cup * prof - len * curl * t * t);
+      let prof;
+      if (shape === 'round') prof = Math.pow(Math.sin(Math.PI * Math.min(t * 0.62 + 0.08, 1)), 0.5) * (1 - 0.1 * t);
+      else if (shape === 'wide') prof = Math.pow(Math.sin(Math.PI * Math.min(t * 0.7 + 0.06, 1)), 0.42);
+      else if (shape === 'lily') prof = Math.pow(Math.sin(Math.PI * Math.min(t * 0.96 + 0.04, 1)), 0.85) * (1 - 0.15 * t);
+      else prof = Math.pow(Math.sin(Math.PI * Math.min(t * 0.97 + 0.03, 1)), 0.62) * (1 - 0.18 * t);
+      const Y = t * len * (1 - jag * Math.abs(Math.sin(x * Math.PI * 7)) * Math.pow(t, 6));
+      const Z = Math.pow(x * 2, 2) * width * cup * prof - len * curl * t * t
+        + ruffle * width * Math.sin(x * Math.PI * 4 + t * 6) * Math.pow(t, 1.5);
+      p.setXYZ(i, x * width * prof, Y, Z);
     }
     geo.computeVertexNormals();
     return geo;
@@ -320,30 +355,37 @@
   }
 
   // ---------------------------------------------------------------------
-  // Flower types
+  // Flower types. An id is 'type' or 'type:#colour'.
   // ---------------------------------------------------------------------
-  const TYPES = {
-    sunflower: { R: 0.66, kind: 'disc', disc: 'sunDisc', dr: 0.4, rings: [
+  const SIZE = {
+    sunflower: 0.66, mini: 0.44, daisy: 0.42, rose: 0.42, peony: 0.54, tulip: 0.4,
+    lily: 0.56, gerbera: 0.46, carnation: 0.38, orchid: 0.44, hydrangea: 0.52, lavender: 0.24,
+  };
+  const DEFAULT_COLOUR = {
+    sunflower: '#ffc21f', mini: '#ffcf3a', daisy: '#ffffff', rose: '#b0102a', peony: '#f29bb6', tulip: '#ff6f96',
+    lily: '#fbf6ef', gerbera: '#ff7a2a', carnation: '#d81f3c', orchid: '#a14fc4', hydrangea: '#7aa6e8', lavender: '#8a6fd1',
+  };
+  const LEGACY = { roseRed: 'rose:#b0102a', roseBlush: 'rose:#f3a5b6' };
+  const DISC = {
+    sunflower: { disc: 'sunDisc', dr: 0.4, rings: [
       { n: 16, len: 0.5, w: 0.17, mat: 'bract', open: -0.62, z: -0.28, r0: 0.72, off: 0.5, curl: 0.12, cup: 0.28 },
       { n: 22, len: 0.68, w: 0.2, mat: 'sunBack', open: -0.34, z: -0.13, r0: 0.8, off: 0.5, curl: 0.24, cup: 0.28 },
       { n: 20, len: 0.6, w: 0.19, mat: 'sunFront', open: -0.12, z: -0.02, r0: 0.86, off: 0, curl: 0.2, cup: 0.28 },
     ] },
-    mini: { R: 0.44, kind: 'disc', disc: 'sunDisc', dr: 0.42, rings: [
+    mini: { disc: 'sunDisc', dr: 0.42, rings: [
       { n: 14, len: 0.48, w: 0.18, mat: 'bract', open: -0.6, z: -0.28, r0: 0.72, off: 0.5, curl: 0.12, cup: 0.28 },
       { n: 18, len: 0.66, w: 0.22, mat: 'sunBack', open: -0.32, z: -0.13, r0: 0.8, off: 0.5, curl: 0.22, cup: 0.28 },
       { n: 16, len: 0.58, w: 0.21, mat: 'sunFront', open: -0.1, z: -0.02, r0: 0.86, off: 0, curl: 0.2, cup: 0.28 },
     ] },
-    daisy: { R: 0.42, kind: 'disc', disc: 'daisyDisc', dr: 0.26, rings: [
+    daisy: { disc: 'daisyDisc', dr: 0.26, rings: [
       { n: 26, len: 0.7, w: 0.12, mat: '#fbf7f2', open: -0.18, z: -0.06, r0: 0.7, off: 0, curl: 0.18, cup: 0.35 },
       { n: 22, len: 0.62, w: 0.12, mat: '#ffffff', open: 0.0, z: 0.0, r0: 0.78, off: 0.5, curl: 0.14, cup: 0.35 },
     ] },
-    roseRed: { R: 0.42, kind: 'rose', colour: '#b0102a' },
-    roseBlush: { R: 0.42, kind: 'rose', colour: '#f3a5b6' },
-    tulip: { R: 0.4, kind: 'tulip', colour: '#ff6f96' },
   };
 
   const geoCache = {};
   const cachedGeo = (key, make) => geoCache[key] || (geoCache[key] = make());
+  const tint = (hex, amt) => '#' + new THREE.Color(hex).lerp(new THREE.Color(amt > 0 ? '#ffffff' : '#000000'), Math.abs(amt)).getHexString();
 
   // Scene groups
   const bouquet = new THREE.Group();
@@ -365,70 +407,225 @@
     mesh.position.y = r0;
     mesh.scale.set(1 + (rand() - 0.5) * jitter * 2, 1 + (rand() - 0.5) * jitter, 1);
     mesh.rotation.y = (rand() - 0.5) * 0.3;
+    mesh.rotation.x = closed;
     pivot.add(mesh);
     head.add(pivot);
-    f.petals.push({ mesh, open, closed, delay });
+    f.petals.push({ mesh, open, closed, delay, phase: rand() * Math.PI * 2 });
   }
 
-  function createFlower(typeId) {
-    const T = TYPES[typeId];
-    const R = T.R;
-    const root = new THREE.Group();
-    const sway = new THREE.Group();
-    const head = new THREE.Group();
-    root.add(sway); sway.add(head);
-    const f = {
-      type: typeId, R, root, sway, head, petals: [], order: order++,
-      born: performance.now() / 1000, spin: -1, hover: 0, phase: rand() * 10,
-      target: new V3(), quat: new THREE.Quaternion(), dir: new V3(0, 0, 1), placed: false,
-    };
+  /** Rings of petals: each ring {n, len, w, open, r0, z, cup, curl, shape, ruffle, jag, off} (sizes × R). */
+  function rings(f, head, R, key, list, matFor) {
+    list.forEach((ring, ri) => {
+      const geo = cachedGeo(`${key}${ri}`, () => petalGeometry(R * ring.len, R * ring.w, ring.curl || 0.05, ring.cup, ring.shape, ring.ruffle || 0, ring.jag || 0));
+      const mat = matFor(ring, ri);
+      for (let k = 0; k < ring.n; k++) {
+        const open = ring.open + (rand() - 0.5) * 0.1;
+        addPetal(head, f, geo, mat, ((k + (ring.off ?? ri * 0.37)) / ring.n) * Math.PI * 2 + (rand() - 0.5) * 0.16,
+          R * ring.z, R * ring.r0, open, Math.min(1.55, open + 0.6), (list.length - ri) * 0.05 + rand() * 0.12, ring.jit ?? 0.08);
+      }
+    });
+  }
 
-    if (T.kind === 'disc') {
+  function sepals(f, head, R, n) {
+    const geo = cachedGeo('sepal' + R, () => petalGeometry(R * 0.7, R * 0.16, 0.3, 0.2));
+    for (let k = 0; k < n; k++) addPetal(head, f, geo, MAT.bract, (k / n) * Math.PI * 2, -R * 0.2, R * 0.12, -0.9, -0.5, 0, 0.1);
+  }
+
+  const BUILD = {
+    disc(f, head, R, colour, T) {
       const dr = R * T.dr;
-      head.add(new THREE.Mesh(cachedGeo(typeId + 'disc', () => domeGeometry(dr, dr * 0.18, 1)), MAT[T.disc]));
-      head.add(new THREE.Mesh(cachedGeo(typeId + 'calyx', () => domeGeometry(dr * 1.08, dr * 0.62, -1)), MAT.calyx));
+      head.add(new THREE.Mesh(cachedGeo(f.type + 'disc', () => domeGeometry(dr, dr * 0.18, 1)), MAT[T.disc]));
+      head.add(new THREE.Mesh(cachedGeo(f.type + 'calyx', () => domeGeometry(dr * 1.08, dr * 0.62, -1)), MAT.calyx));
       T.rings.forEach((ring, ri) => {
-        const geo = cachedGeo(`${typeId}r${ri}`, () => petalGeometry(R * ring.len, R * ring.w, ring.curl, ring.cup));
+        const geo = cachedGeo(`${f.type}r${ri}`, () => petalGeometry(R * ring.len, R * ring.w, ring.curl, ring.cup));
         const mat = MAT[ring.mat] || petalMat(ring.mat);
         for (let k = 0; k < ring.n; k++) {
+          const open = ring.open + (rand() - 0.5) * 0.14;
           addPetal(head, f, geo, mat, ((k + ring.off) / ring.n) * Math.PI * 2 + (rand() - 0.5) * 0.12,
-            dr * ring.z, dr * ring.r0, ring.open + (rand() - 0.5) * 0.14, 1.5, ri * 0.1 + rand() * 0.18, 0.12);
+            dr * ring.z, dr * ring.r0, open, open + 0.7, ri * 0.1 + rand() * 0.18, 0.12);
         }
       });
-    } else if (T.kind === 'rose') {
-      const mat = petalMat(T.colour);
-      const sepal = cachedGeo('sepal', () => petalGeometry(R * 0.7, R * 0.16, 0.3, 0.2));
-      for (let k = 0; k < 5; k++) addPetal(head, f, sepal, MAT.bract, (k / 5) * Math.PI * 2, -R * 0.2, R * 0.12, -0.9, 0.6, 0, 0.1);
-      const rings = [
-        { n: 3, len: 0.4, w: 0.46, open: 1.42, r0: 0.03, z: 0.12, cup: 1.1 },
-        { n: 4, len: 0.48, w: 0.56, open: 1.28, r0: 0.07, z: 0.08, cup: 1.0 },
-        { n: 5, len: 0.56, w: 0.66, open: 1.1, r0: 0.11, z: 0.04, cup: 0.9, curl: 0.08 },
-        { n: 6, len: 0.64, w: 0.74, open: 0.85, r0: 0.15, z: 0.0, cup: 0.8, curl: 0.16 },
-        { n: 7, len: 0.7, w: 0.8, open: 0.55, r0: 0.19, z: -0.04, cup: 0.7, curl: 0.26 },
-      ];
-      rings.forEach((ring, ri) => {
-        const geo = cachedGeo(`rose${ri}`, () => petalGeometry(R * ring.len, R * ring.w, ring.curl || 0.05, ring.cup, true));
+    },
+    gerbera(f, head, R, colour) {
+      const dr = R * 0.3;
+      head.add(new THREE.Mesh(cachedGeo('gerbDisc', () => domeGeometry(dr, dr * 0.22, 1)), MAT.sunDisc));
+      head.add(new THREE.Mesh(cachedGeo('gerbCalyx', () => domeGeometry(dr * 1.2, dr * 0.6, -1)), MAT.calyx));
+      const main = petalMat(colour), inner = petalMat(tint(colour, 0.35));
+      [
+        { n: 30, len: 0.66, w: 0.11, open: -0.12, z: -0.05, r0: 0.92, off: 0, curl: 0.12, cup: 0.45, m: main },
+        { n: 28, len: 0.58, w: 0.11, open: 0.05, z: 0, r0: 1.0, off: 0.5, curl: 0.08, cup: 0.45, m: main },
+        { n: 26, len: 0.2, w: 0.06, open: 0.7, z: 0.05, r0: 0.78, off: 0.25, curl: 0, cup: 0.3, m: inner },
+      ].forEach((ring, ri) => {
+        const geo = cachedGeo(`gerb${ri}`, () => petalGeometry(R * ring.len, R * ring.w, ring.curl, ring.cup));
         for (let k = 0; k < ring.n; k++) {
-          addPetal(head, f, geo, mat, ((k + ri * 0.37) / ring.n) * Math.PI * 2 + (rand() - 0.5) * 0.2,
-            R * ring.z, R * ring.r0, ring.open + (rand() - 0.5) * 0.08, 1.52, (4 - ri) * 0.06 + rand() * 0.1, 0.06);
+          const open = ring.open + (rand() - 0.5) * 0.12;
+          addPetal(head, f, geo, ring.m, ((k + ring.off) / ring.n) * Math.PI * 2 + (rand() - 0.5) * 0.1,
+            dr * ring.z, dr * ring.r0, open, open + 0.7, ri * 0.08 + rand() * 0.15, 0.1);
         }
       });
-      const core = new THREE.Mesh(cachedGeo('roseCore', () => new THREE.SphereGeometry(R * 0.11, 16, 12)), mat);
+    },
+    rose(f, head, R, colour) {
+      sepals(f, head, R, 5);
+      rings(f, head, R, 'rose', [
+        { n: 3, len: 0.4, w: 0.46, open: 1.42, r0: 0.03, z: 0.12, cup: 1.1, shape: 'round' },
+        { n: 4, len: 0.48, w: 0.56, open: 1.28, r0: 0.07, z: 0.08, cup: 1.0, shape: 'round' },
+        { n: 5, len: 0.56, w: 0.66, open: 1.1, r0: 0.11, z: 0.04, cup: 0.9, curl: 0.08, shape: 'round' },
+        { n: 6, len: 0.64, w: 0.74, open: 0.85, r0: 0.15, z: 0.0, cup: 0.8, curl: 0.16, shape: 'round' },
+        { n: 7, len: 0.7, w: 0.8, open: 0.55, r0: 0.19, z: -0.04, cup: 0.7, curl: 0.26, shape: 'round' },
+      ], () => petalMat(colour));
+      const core = new THREE.Mesh(cachedGeo('roseCore', () => new THREE.SphereGeometry(R * 0.11, 16, 12)), petalMat(colour));
       core.position.z = R * 0.2;
       head.add(core);
-    } else if (T.kind === 'tulip') {
-      const mat = petalMat(T.colour);
-      const geo = cachedGeo('tulip', () => petalGeometry(R * 1.05, R * 0.62, -0.04, 0.85, true));
+    },
+    peony(f, head, R, colour) {
+      sepals(f, head, R, 5);
+      rings(f, head, R, 'peony', [
+        { n: 6, len: 0.28, w: 0.32, open: 1.4, r0: 0.02, z: 0.24, cup: 1.2, ruffle: 0.14, shape: 'round' },
+        { n: 8, len: 0.36, w: 0.4, open: 1.25, r0: 0.05, z: 0.18, cup: 1.1, ruffle: 0.14, shape: 'round' },
+        { n: 9, len: 0.44, w: 0.46, open: 1.05, r0: 0.08, z: 0.12, cup: 1.0, ruffle: 0.12, shape: 'round' },
+        { n: 10, len: 0.52, w: 0.52, open: 0.8, r0: 0.11, z: 0.06, cup: 0.9, ruffle: 0.11, shape: 'round' },
+        { n: 10, len: 0.6, w: 0.6, open: 0.5, r0: 0.14, z: 0.0, cup: 0.8, ruffle: 0.09, shape: 'round' },
+        { n: 9, len: 0.66, w: 0.66, open: 0.18, r0: 0.17, z: -0.05, cup: 0.7, ruffle: 0.08, curl: 0.18, shape: 'round' },
+      ], (ring, ri) => petalMat(ri < 3 ? tint(colour, -0.06) : colour));
+    },
+    carnation(f, head, R, colour) {
+      const calyx = new THREE.Mesh(cachedGeo('carnCalyx', () => new THREE.CylinderGeometry(R * 0.2, R * 0.12, R * 0.6, 16)), MAT.calyx);
+      calyx.rotation.x = Math.PI / 2;
+      calyx.position.z = -R * 0.35;
+      head.add(calyx);
+      const list = [];
+      for (let ri = 0; ri < 6; ri++) {
+        list.push({ n: 7 + ri, len: 0.3 + ri * 0.05, w: 0.42 + ri * 0.04, open: 1.3 - ri * 0.22, r0: 0.02 + ri * 0.03, z: 0.12 - ri * 0.03, cup: 0.55, ruffle: 0.45, jag: 0.35, shape: 'round' });
+      }
+      rings(f, head, R, 'carn', list, () => petalMat(colour));
+    },
+    tulip(f, head, R, colour) {
+      const mat = petalMat(colour);
+      const geo = cachedGeo('tulip', () => petalGeometry(R * 1.05, R * 0.62, -0.04, 0.85, 'round'));
       for (let ring = 0; ring < 2; ring++) {
         for (let k = 0; k < 3; k++) {
-          addPetal(head, f, geo, mat, ((k + ring * 0.5) / 3) * Math.PI * 2,
-            -R * 0.35 + ring * R * 0.04, R * (0.1 + ring * 0.04), 1.22 - ring * 0.1 + (rand() - 0.5) * 0.05, 1.5, ring * 0.12, 0.05);
+          const open = 1.22 - ring * 0.1 + (rand() - 0.5) * 0.05;
+          addPetal(head, f, geo, mat, ((k + ring * 0.5) / 3) * Math.PI * 2, -R * 0.35 + ring * R * 0.04, R * (0.1 + ring * 0.04), open, 1.5, ring * 0.12, 0.05);
         }
       }
       const base = new THREE.Mesh(cachedGeo('tulipBase', () => new THREE.SphereGeometry(R * 0.16, 16, 12)), MAT.calyx);
       base.position.z = -R * 0.3;
       head.add(base);
-    }
+    },
+    lily(f, head, R, colour) {
+      const spots = colour.toLowerCase() !== '#fbf6ef';
+      const mat = petalMat(colour, spots ? 'spots' : 'lily');
+      const outer = cachedGeo('lilyO', () => petalGeometry(R * 1.0, R * 0.36, 0.55, 0.35, 'lily', 0.08));
+      const inner = cachedGeo('lilyI', () => petalGeometry(R * 0.95, R * 0.3, 0.5, 0.4, 'lily', 0.1));
+      for (let k = 0; k < 3; k++) addPetal(head, f, outer, mat, (k / 3) * Math.PI * 2, -R * 0.04, R * 0.05, -0.15 + (rand() - 0.5) * 0.08, 0.9, 0, 0.05);
+      for (let k = 0; k < 3; k++) addPetal(head, f, inner, mat, ((k + 0.5) / 3) * Math.PI * 2, 0, R * 0.05, -0.05 + (rand() - 0.5) * 0.08, 1.0, 0.1, 0.05);
+      const fil = cachedGeo('lilyFil', () => new THREE.CylinderGeometry(R * 0.008, R * 0.008, R * 0.55, 5));
+      const anther = cachedGeo('lilyAnther', () => new THREE.SphereGeometry(R * 0.04, 8, 6));
+      const filMat = petalMat('#e6ecc8'), antherMat = petalMat('#8a3a14');
+      for (let k = 0; k < 6; k++) {
+        const pivot = new THREE.Group();
+        pivot.rotation.z = (k / 6) * Math.PI * 2 + 0.5;
+        const lean = new THREE.Group();
+        lean.rotation.x = 0.85;
+        const m = new THREE.Mesh(fil, filMat);
+        m.position.y = R * 0.275;
+        const a = new THREE.Mesh(anther, antherMat);
+        a.position.y = R * 0.56;
+        a.scale.set(0.7, 1.6, 0.7);
+        lean.add(m, a); pivot.add(lean); head.add(pivot);
+      }
+      const pistil = new THREE.Mesh(cachedGeo('lilyPistil', () => new THREE.CylinderGeometry(R * 0.012, R * 0.015, R * 0.6, 6)), petalMat('#dfe8b8'));
+      pistil.rotation.x = Math.PI / 2;
+      pistil.position.z = R * 0.3;
+      head.add(pistil);
+    },
+    orchid(f, head, R, colour) {
+      const mat = petalMat(colour), lip = petalMat(tint(colour, -0.25));
+      const sep = cachedGeo('orchSep', () => petalGeometry(R * 0.85, R * 0.34, 0.1, 0.25));
+      const pet = cachedGeo('orchPet', () => petalGeometry(R * 0.8, R * 0.72, 0.05, 0.2, 'wide'));
+      const lipG = cachedGeo('orchLip', () => petalGeometry(R * 0.5, R * 0.46, 0.05, 1.1, 'round', 0.2));
+      [0, 2.3, -2.3].forEach((a) => addPetal(head, f, sep, mat, a, -R * 0.02, R * 0.04, -0.05 + (rand() - 0.5) * 0.06, 0.7, 0, 0.04));
+      [1.15, -1.15].forEach((a) => addPetal(head, f, pet, mat, a, 0, R * 0.04, 0.0 + (rand() - 0.5) * 0.06, 0.8, 0.1, 0.04));
+      addPetal(head, f, lipG, lip, Math.PI, R * 0.05, R * 0.05, 0.55, 1.2, 0.2, 0.03);
+      const column = new THREE.Mesh(cachedGeo('orchCol', () => new THREE.SphereGeometry(R * 0.07, 12, 8)), petalMat('#fff6e8'));
+      column.position.set(0, R * 0.03, R * 0.08);
+      column.scale.set(0.8, 1.3, 0.8);
+      head.add(column);
+      const spot = new THREE.Mesh(cachedGeo('orchSpot', () => new THREE.SphereGeometry(R * 0.05, 10, 8)), petalMat('#f3c330'));
+      spot.position.set(0, -R * 0.1, R * 0.08);
+      head.add(spot);
+    },
+    hydrangea(f, head, R, colour) {
+      const n = 54;
+      const geo = cachedGeo('hydPetal', () => petalGeometry(R * 0.14, R * 0.13, 0.05, 0.3, 'round'));
+      const im = new THREE.InstancedMesh(geo, instMat, n * 4);
+      const d = new THREE.Object3D();
+      const base = new THREE.Color(colour), c = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n;
+        const th = Math.acos(1 - t * 0.85), ph = i * GOLDEN;
+        const nrm = new V3(Math.sin(th) * Math.cos(ph), Math.sin(th) * Math.sin(ph), Math.cos(th));
+        const pos = nrm.clone().multiplyScalar(R * 0.75).add(new V3(0, 0, -R * 0.35));
+        const q = new THREE.Quaternion().setFromUnitVectors(new V3(0, 0, 1), nrm);
+        c.copy(base).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.1, (rand() - 0.5) * 0.1);
+        const tw = rand() * 0.8;
+        for (let k = 0; k < 4; k++) {
+          d.position.copy(pos);
+          d.quaternion.copy(q);
+          d.rotateZ(k * Math.PI / 2 + tw);
+          d.rotateX(-0.3);
+          d.updateMatrix();
+          im.setMatrixAt(i * 4 + k, d.matrix);
+          im.setColorAt(i * 4 + k, c);
+        }
+      }
+      head.add(im);
+      const ball = new THREE.Mesh(cachedGeo('hydBall', () => new THREE.SphereGeometry(R * 0.62, 20, 14)), MAT.calyx);
+      ball.position.z = -R * 0.4;
+      head.add(ball);
+    },
+    lavender(f, head, R, colour) {
+      const len = R * 4;
+      const stem = new THREE.Mesh(cachedGeo('lavStem', () => new THREE.CylinderGeometry(0.012, 0.016, len, 6)), MAT.stem);
+      stem.rotation.x = Math.PI / 2;
+      stem.position.z = len / 2 - R;
+      head.add(stem);
+      const n = 64;
+      const im = new THREE.InstancedMesh(cachedGeo('lavBud', () => new THREE.SphereGeometry(1, 8, 6)), budMat, n);
+      const d = new THREE.Object3D();
+      const base = new THREE.Color(colour), c = new THREE.Color();
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const a = i * 2.4, rad = 0.035 * (1 - t * 0.5);
+        d.position.set(Math.cos(a) * rad, Math.sin(a) * rad, -R + len * (0.38 + 0.62 * t));
+        d.rotation.set(rand() * 0.6, rand() * 0.6, 0);
+        d.scale.set(0.024, 0.024, 0.038).multiplyScalar(1 - t * 0.4);
+        d.updateMatrix();
+        im.setMatrixAt(i, d.matrix);
+        c.copy(base).offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.14);
+        im.setColorAt(i, c);
+      }
+      head.add(im);
+    },
+  };
+
+  function createFlower(id) {
+    const [type, colourRaw] = id.split(':');
+    const colour = colourRaw || DEFAULT_COLOUR[type];
+    const R = SIZE[type];
+    const root = new THREE.Group();
+    const sway = new THREE.Group();
+    const head = new THREE.Group();
+    root.add(sway); sway.add(head);
+    const f = {
+      id, type, colour, R, root, sway, head, petals: [], order: order++,
+      born: performance.now() / 1000, phase: rand() * 10,
+      ax: 0, ay: 0, vx: 0, vy: 0,
+      target: new V3(), quat: new THREE.Quaternion(), dir: new V3(0, 0, 1), placed: false,
+    };
+    if (DISC[type]) BUILD.disc(f, head, R, colour, DISC[type]);
+    else BUILD[type](f, head, R, colour);
+    head.scale.setScalar(0.0001);
 
     f.stem = new THREE.Mesh(new THREE.BufferGeometry(), MAT.stem);
     f.stemKey = '';
@@ -675,7 +872,7 @@
       f.stem.geometry.dispose();
       f.stem.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3([bottom, neck, mid, back]), 40, 0.036, 8, false);
     }
-    const grow = easeOut(clamp01((now - f.born) / 0.9));
+    const grow = easeOut(clamp01((now - f.born) / 0.6));
     const count = f.stem.geometry.index.count;
     f.stem.geometry.setDrawRange(0, Math.floor((count * grow) / 6) * 6);
   }
@@ -759,7 +956,7 @@
 
   function frameCamera(animate) {
     const aspect = window.innerWidth / window.innerHeight;
-    let dist = (L * 1.3 + 1.3) * 2.85;
+    let dist = (L * 1.35 + 1.3) * 3.0;
     if (aspect < 0.85) dist *= Math.pow(0.85 / aspect, 0.85);
     controls.minDistance = dist * 0.5;
     controls.maxDistance = dist * 1.7;
@@ -810,19 +1007,93 @@
   }
 
   let downAt = null;
+  let lastPtr = null;
   canvas.addEventListener('pointermove', (e) => {
-    hovered = flowerAt(e.clientX, e.clientY);
-    canvas.style.cursor = hovered ? 'pointer' : '';
+    const f = flowerAt(e.clientX, e.clientY);
+    canvas.style.cursor = f ? 'pointer' : '';
+    if (f && lastPtr) {
+      // brushing past a flower pushes it a little, like touching a real one
+      const dx = (e.clientX - lastPtr[0]) / window.innerWidth;
+      const dy = (e.clientY - lastPtr[1]) / window.innerHeight;
+      f.vy += Math.max(-0.8, Math.min(0.8, dx * 9));
+      f.vx += Math.max(-0.8, Math.min(0.8, dy * 9));
+    }
+    lastPtr = [e.clientX, e.clientY];
   });
-  canvas.addEventListener('pointerleave', () => { hovered = null; });
+  canvas.addEventListener('pointerleave', () => { lastPtr = null; });
   canvas.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
   canvas.addEventListener('pointerup', (e) => {
     if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
     const f = flowerAt(e.clientX, e.clientY);
     if (!f) return;
-    f.spin = performance.now() / 1000;
-    window.magic?.sparkle(e.clientX, e.clientY, 45, { speed: 3, spread: 3 });
+    // a gentle tap: the flower nods and settles back on its stem
+    f.vx += 1.4;
+    f.vy += (Math.random() - 0.5) * 1.0;
   });
+
+  // ---------------------------------------------------------------------
+  // Falling petals (celebration)
+  // ---------------------------------------------------------------------
+  const RAIN_N = 170;
+  const rain = new THREE.InstancedMesh(petalGeometry(0.13, 0.1, 0.18, 0.45, 'round'), instMat, RAIN_N);
+  rain.frustumCulled = false;
+  rain.visible = false;
+  scene.add(rain);
+  const rainData = [];
+  const rainDummy = new THREE.Object3D();
+  let rainOn = false, rainT = 0;
+
+  function petalRain() {
+    const cols = flowers.length ? flowers.filter((f) => f.type !== 'lavender').map((f) => f.colour) : ['#ffc21f'];
+    if (!cols.length) cols.push('#ffc21f');
+    const top = headCentre().y + 2.6;
+    const c = new THREE.Color();
+    rainData.length = 0;
+    for (let i = 0; i < RAIN_N; i++) {
+      rainData.push({
+        p: new V3((Math.random() - 0.5) * (L * 3.2 + 3), top + Math.random() * 3, FOCUS.z + L * 0.5 + (Math.random() - 0.5) * 3),
+        vy: -(0.45 + Math.random() * 0.35),
+        drift: 0.25 + Math.random() * 0.35,
+        r: new THREE.Euler(Math.random() * 6, Math.random() * 6, Math.random() * 6),
+        w: new V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(3),
+        delay: Math.random() * 3,
+        ph: Math.random() * 6,
+      });
+      c.set(cols[i % cols.length]).offsetHSL(0, 0, (Math.random() - 0.5) * 0.12);
+      rain.setColorAt(i, c);
+    }
+    rain.instanceColor.needsUpdate = true;
+    rain.visible = true;
+    rainOn = true;
+    rainT = 0;
+  }
+
+  function updateRain(dt) {
+    if (!rainOn) return;
+    rainT += dt;
+    let alive = false;
+    const floor = (W ? W.y0 : -3) - 2.5;
+    rainData.forEach((d, i) => {
+      if (rainT < d.delay) {
+        rainDummy.scale.setScalar(0.0001);
+        alive = true;
+      } else {
+        const t = rainT - d.delay;
+        d.p.y += d.vy * dt;
+        d.p.x += Math.sin(t * 1.6 + d.ph) * d.drift * dt;
+        d.p.z += Math.cos(t * 1.2 + d.ph) * d.drift * 0.5 * dt;
+        d.r.x += d.w.x * dt; d.r.y += d.w.y * dt; d.r.z += d.w.z * dt;
+        rainDummy.scale.setScalar(d.p.y > floor ? 1 : 0.0001);
+        if (d.p.y > floor) alive = true;
+      }
+      rainDummy.position.copy(d.p);
+      rainDummy.rotation.copy(d.r);
+      rainDummy.updateMatrix();
+      rain.setMatrixAt(i, rainDummy.matrix);
+    });
+    rain.instanceMatrix.needsUpdate = true;
+    if (!alive) { rainOn = false; rain.visible = false; }
+  }
 
   // ---------------------------------------------------------------------
   // Animation loop
@@ -836,26 +1107,29 @@
     last = now;
     const k = 1 - Math.exp(-dt * 5);
 
+    const gust = (tt) => 0.55 * Math.sin(tt * 0.37) + 0.3 * Math.sin(tt * 0.83 + 1.3) + 0.15 * Math.sin(tt * 1.9 + 0.4);
     for (const f of flowers) {
       f.root.position.lerp(f.target, k);
       f.root.quaternion.slerp(f.quat, k);
-
-      const grow = easeOutBack(clamp01((now - f.born) / 0.8));
-      f.hover = lerp(f.hover, f === hovered ? 1 : 0, 1 - Math.exp(-dt * 8));
-      f.head.scale.setScalar(Math.max(0.0001, grow * (1 + 0.1 * f.hover)));
+      f.head.scale.setScalar(Math.max(0.0001, easeOut(clamp01((now - f.born) / 0.9))));
+      // the breeze travels across the bouquet
+      const wind = gust(now * 0.9 - f.root.position.x * 0.35 - f.root.position.y * 0.15);
       for (const p of f.petals) {
-        const o = clamp01((now - f.born - 0.15 - p.delay) / 1.1);
-        p.mesh.rotation.x = lerp(p.closed, p.open - 0.12 * f.hover, easeOutBack(o));
+        const o = easeOut(clamp01((now - f.born - 0.1 - p.delay) / 1.4));
+        p.mesh.rotation.x = lerp(p.closed, p.open, o) + Math.sin(now * 2.7 + p.phase) * 0.012 * (0.6 + Math.abs(wind));
       }
-      f.sway.rotation.x = Math.sin(now * 0.7 + f.phase) * 0.045 - pointer.y * 0.12 * f.hover;
-      f.sway.rotation.y = Math.sin(now * 0.5 + f.phase * 1.7) * 0.05 + pointer.x * 0.15 * f.hover;
-      if (f.spin > 0) {
-        const s = clamp01((now - f.spin) / 1.1);
-        f.head.rotation.z = easeOutBack(s) * Math.PI * 2;
-        if (s >= 1) { f.spin = -1; f.head.rotation.z = 0; }
-      }
+      // each stem is a spring: pushed by touch, then it settles back
+      const stiff = 26 / (0.5 + f.R), damp = 2.6;
+      f.vx += (-stiff * f.ax - damp * f.vx) * dt;
+      f.vy += (-stiff * f.ay - damp * f.vy) * dt;
+      f.ax += f.vx * dt;
+      f.ay += f.vy * dt;
+      f.sway.rotation.x = 0.035 * wind + f.ax;
+      f.sway.rotation.y = 0.03 * gust(now * 0.7 + f.phase) + f.ay;
+      f.sway.rotation.z = 0.02 * wind;
       updateStem(f, now);
     }
+    updateRain(dt);
 
     MAT.satin.color.lerp(col.set(opts.ribbon), k);
     const lightsOn = opts.lights ? 1 : 0;
@@ -900,7 +1174,7 @@
       dustPos[i * 3] = d.x + Math.sin(now + i) * 0.05;
       dustPos[i * 3 + 1] = d.y;
       dustPos[i * 3 + 2] = d.z;
-      col.setRGB(1, 0.88, 0.55).multiplyScalar(a);
+      col.setRGB(1, 0.9, 0.6).multiplyScalar(a * 0.45);
       dustCol[i * 3] = col.r; dustCol[i * 3 + 1] = col.g; dustCol[i * 3 + 2] = col.b;
     }
     dustGeo.attributes.position.needsUpdate = true;
@@ -923,10 +1197,10 @@
   function setFlowers(ids) {
     // Keep the flowers that are still wanted; grow new ones; remove the rest.
     const pool = {};
-    flowers.forEach((f) => { (pool[f.type] = pool[f.type] || []).push(f); });
+    flowers.forEach((f) => { (pool[f.id] = pool[f.id] || []).push(f); });
     const next = [];
-    ids.forEach((id) => {
-      if (!TYPES[id]) return;
+    ids.map((id) => LEGACY[id] || id).forEach((id) => {
+      if (!SIZE[id.split(':')[0]]) return;
       const reuse = pool[id] && pool[id].shift();
       next.push(reuse || createFlower(id));
     });
@@ -944,6 +1218,7 @@
   window.bouquet3d = {
     setFlowers,
     regrow,
+    petalRain,
     setPaper(c) { opts.paper = c; MAT.paper.map = paperTexture(c); MAT.paper.needsUpdate = true; },
     setRibbon(c) { opts.ribbon = c; },
     setLights(on) { opts.lights = on; lightsGroup.visible = on; },

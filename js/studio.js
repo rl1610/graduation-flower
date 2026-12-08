@@ -1,52 +1,48 @@
 /*
  * The studio: five steps in a tray at the bottom of the screen.
- *   1. Flowers   pick what goes in the bouquet
+ *   1. Flowers   pick flowers and their colours
  *   2. Bouquet   paper, ribbon, fairy lights, fillers
- *   3. Graduate  gender, skin, eyes, hair, outfit style and colour
+ *   3. Photo     add a photo of the graduate, in a frame
  *   4. Words     every line of text, including the bouquet tag
- *   5. Celebrate the tray tucks away; tap the graduate to throw the cap
- * Choices are remembered in this browser.
+ *   5. Celebrate the tray tucks away; real petals fall
+ * Choices (and the photo) are remembered in this browser.
  */
 (function () {
   'use strict';
 
-  const MAX_FLOWERS = 18;
+  const MAX_FLOWERS = 24;
   const CELEBRATE = 4;
   const YEAR = String(new Date().getFullYear());
 
+  // Flowers and the colours they come in (first colour = default).
   const FLOWERS = [
-    { id: 'sunflower', name: 'Sunflower', icon: iconDisc('#ffc21f', '#e08a06', '#4a2a0c', 16, 9) },
-    { id: 'mini', name: 'Mini sunflower', icon: iconDisc('#ffd24a', '#f0a215', '#5a3410', 12, 8) },
-    { id: 'roseRed', name: 'Red rose', icon: iconRose('#b0102a') },
-    { id: 'roseBlush', name: 'Blush rose', icon: iconRose('#f3a5b6') },
-    { id: 'daisy', name: 'Daisy', icon: iconDisc('#ffffff', '#e8e2da', '#f2b52a', 18, 6) },
-    { id: 'tulip', name: 'Pink tulip', icon: iconTulip('#ff6f96') },
+    { type: 'sunflower', name: 'Sunflower', icon: () => iconDisc('#ffc21f', '#e08a06', '#4a2a0c', 16, 9) },
+    { type: 'mini', name: 'Mini sunflower', icon: () => iconDisc('#ffd24a', '#f0a215', '#5a3410', 12, 8) },
+    { type: 'rose', name: 'Rose', colours: [['Red', '#b0102a'], ['Blush', '#f3a5b6'], ['White', '#f6f1ea'], ['Yellow', '#f6d04d'], ['Peach', '#f7a983'], ['Lilac', '#b79ad8']], icon: iconRose },
+    { type: 'peony', name: 'Peony', colours: [['Pink', '#f29bb6'], ['Coral', '#f47e77'], ['White', '#f8efe9'], ['Magenta', '#c8337a']], icon: iconPeony },
+    { type: 'lily', name: 'Lily', colours: [['White', '#fbf6ef'], ['Pink', '#f07aa6'], ['Peach', '#f6b48c']], icon: iconLily },
+    { type: 'tulip', name: 'Tulip', colours: [['Pink', '#ff6f96'], ['Yellow', '#f7cf3c'], ['Red', '#d8233a'], ['Purple', '#7d4fb8'], ['White', '#f7f3ec']], icon: iconTulip },
+    { type: 'gerbera', name: 'Gerbera', colours: [['Orange', '#ff7a2a'], ['Pink', '#ff5d8f'], ['Yellow', '#ffc928'], ['Red', '#e0283a']], icon: (c) => iconDisc(c, c, '#3a2410', 26, 6) },
+    { type: 'carnation', name: 'Carnation', colours: [['Red', '#d81f3c'], ['Pink', '#f58bb0'], ['White', '#f8f3ee']], icon: iconCarnation },
+    { type: 'orchid', name: 'Orchid', colours: [['Purple', '#a14fc4'], ['White', '#f7f2f6'], ['Pink', '#f08fc0']], icon: iconOrchid },
+    { type: 'hydrangea', name: 'Hydrangea', colours: [['Blue', '#7aa6e8'], ['Lilac', '#b89be0'], ['Pink', '#f2a6c8'], ['White', '#f2f1ec']], icon: iconHydrangea },
+    { type: 'lavender', name: 'Lavender', colours: [['Lavender', '#8a6fd1']], icon: iconLavender },
+    { type: 'daisy', name: 'Daisy', icon: () => iconDisc('#ffffff', '#e8e2da', '#f2b52a', 18, 6) },
   ];
   const PAPERS = [['Kraft', '#c3925f'], ['Cream', '#efe2cc'], ['Black', '#2a2730'], ['Blush', '#f2b8c6'], ['Lavender', '#c7b5ea'], ['Navy', '#2c3a66']];
   const RIBBONS = [['Navy', '#1d2a5c'], ['Gold', '#d4a537'], ['Red', '#a3122a'], ['White', '#f4f1ea'], ['Pink', '#e88aa8'], ['Black', '#16141b']];
-  const SKINS = [['Fair', '#f9dcc6'], ['Light', '#eebf9b'], ['Medium', '#d39a72'], ['Tan', '#b07a52'], ['Brown', '#8f5b3d'], ['Deep', '#62392a']];
-  const EYES = [['Dark brown', '#4a2a14'], ['Brown', '#7a4a22'], ['Hazel', '#8a7a2a'], ['Green', '#2f8a5a'], ['Blue', '#3a78d8'], ['Violet', '#8a5ad8'], ['Gold', '#d49a2a']];
-  const HAIRS = [['Black', '#1b1513'], ['Dark brown', '#3b2416'], ['Brown', '#6b4226'], ['Auburn', '#8a3b1f'], ['Blonde', '#d9a852'], ['Silver', '#c9c6d4']];
-  const TIPS = [['None', 'none'], ['Blue', '#3d8bff'], ['Pink', '#ff6fae'], ['Purple', '#9b6bff'], ['Gold', '#f2c14e'], ['Teal', '#2ec4b6']];
-  const OUTFITS = [['Black', '#1d1a22'], ['Navy', '#22305a'], ['Burgundy', '#6e1730'], ['Emerald', '#1f5e46'], ['Lavender', '#9b86c9'], ['Blush', '#e7a6b8'], ['Ivory', '#efe6d6']];
-  const STYLES = {
-    girl: [['bob', 'Shoulder bob'], ['long', 'Long & sleek'], ['waves', 'Wavy'], ['curly', 'Curly'], ['ponytail', 'Ponytail']],
-    boy: [['short', 'Short'], ['quiff', 'Quiff'], ['curly', 'Curly'], ['bob', 'Shoulder length']],
-  };
-  const DRESSES = {
-    girl: [['mesh', 'Lace gown'], ['long', 'Long gown'], ['balloon', 'Balloon'], ['aline', 'A-line'], ['mermaid', 'Mermaid']],
-    boy: [['suit', 'Suit'], ['shirt', 'Shirt & braces']],
-  };
+  const FRAMES = [['polaroid', 'Polaroid'], ['gold', 'Gold frame'], ['plain', 'No frame']];
   const TEXT_FIELDS = [
     ['line', 'Top line'], ['greeting', 'Greeting'], ['name', 'Name'], ['ending', 'After the name'],
     ['degree', 'Degree'], ['uni', 'University'], ['message', 'Your message'], ['tag1', 'Tag line 1'], ['tag2', 'Tag line 2'],
   ];
+  const LEGACY = { roseRed: 'rose:#b0102a', roseBlush: 'rose:#f3a5b6', tulip: 'tulip:#ff6f96' };
 
   const DEFAULT = {
     step: 0,
     flowers: [],
     paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
-    char: { gender: 'girl', skin: '#8f5b3d', eyes: '#4a2a14', hairStyle: 'bob', hair: '#1b1513', tips: '#3d8bff', dress: 'mesh', outfit: '#1d1a22' },
+    frame: 'polaroid',
     texts: {
       line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
       degree: 'BSc (Hons) Applied Computing', uni: 'University of Mauritius',
@@ -57,45 +53,82 @@
   let state;
   try { state = Object.assign({}, DEFAULT, JSON.parse(localStorage.getItem('gf-state') || '{}')); }
   catch { state = Object.assign({}, DEFAULT); }
-  state.char = Object.assign({}, DEFAULT.char, state.char);
   state.texts = Object.assign({}, DEFAULT.texts, state.texts);
-  // older saves
-  const legacyName = (() => { try { return localStorage.getItem('gf-name'); } catch { return null; } })();
-  if (legacyName && state.texts.name === DEFAULT.texts.name) state.texts.name = legacyName;
+  state.flowers = (state.flowers || []).map((id) => LEGACY[id] || id);
+  delete state.char;
   const fromUrl = new URLSearchParams(location.search).get('name');
   if (fromUrl) state.texts.name = fromUrl.slice(0, 40);
-  if (!STYLES[state.char.gender].some(([v]) => v === state.char.hairStyle)) state.char.hairStyle = STYLES[state.char.gender][0][0];
-  if (!DRESSES[state.char.gender].some(([v]) => v === state.char.dress)) state.char.dress = DRESSES[state.char.gender][0][0];
   if (state.step > CELEBRATE) state.step = CELEBRATE;
 
-  const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* private mode */ } };
+  let photo = null;
+  try { photo = localStorage.getItem('gf-photo'); } catch { /* private mode */ }
+
+  const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* full or private */ } };
 
   const tray = document.getElementById('studio');
   const tabs = tray.querySelectorAll('.tab');
   const panel = document.getElementById('panel');
   const hint = document.getElementById('emptyHint');
+  const photoBox = document.getElementById('photo');
+  const photoImg = document.getElementById('photoImg');
+  const photoCap = document.getElementById('photoCaption');
 
-  // ---------- icons for the flower cards ----------
+  // ---------- small card icons ----------
   function iconDisc(petal, edge, centre, n, rc) {
     let p = '';
     for (let k = 0; k < n; k++) {
-      p += `<ellipse cx="32" cy="${32 - rc - 8}" rx="${n > 16 ? 3.2 : 4.6}" ry="11" fill="${k % 2 ? petal : edge}" transform="rotate(${(k * 360) / n} 32 32)"/>`;
+      p += `<ellipse cx="32" cy="${32 - rc - 8}" rx="${n > 16 ? 3 : 4.6}" ry="11" fill="${k % 2 ? petal : edge}" transform="rotate(${(k * 360) / n} 32 32)"/>`;
     }
     return `<svg viewBox="0 0 64 64">${p}<circle cx="32" cy="32" r="${rc}" fill="${centre}"/><circle cx="29" cy="29" r="${rc * 0.4}" fill="#fff" opacity=".15"/></svg>`;
   }
   function iconRose(c) {
     return `<svg viewBox="0 0 64 64">
       <path d="M32 54 C14 52 8 36 14 26 C18 16 30 12 40 16 C54 22 56 40 46 48 C42 52 37 54 32 54Z" fill="${c}"/>
-      <path d="M20 34 C22 22 40 18 46 30 C48 40 38 46 30 42 C24 38 28 30 36 32" fill="none" stroke="rgba(0,0,0,.28)" stroke-width="2.4" stroke-linecap="round"/>
-      <path d="M26 24 C32 20 40 22 42 28" fill="none" stroke="rgba(255,255,255,.35)" stroke-width="2" stroke-linecap="round"/>
-    </svg>`;
+      <path d="M20 34 C22 22 40 18 46 30 C48 40 38 46 30 42 C24 38 28 30 36 32" fill="none" stroke="rgba(0,0,0,.25)" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M26 24 C32 20 40 22 42 28" fill="none" stroke="rgba(255,255,255,.4)" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  function iconPeony(c) {
+    let p = '';
+    [[32, 30, 22], [24, 34, 14], [40, 34, 14], [32, 26, 13], [32, 34, 10]].forEach(([x, y, r], i) => {
+      p += `<circle cx="${x}" cy="${y}" r="${r}" fill="${c}" stroke="rgba(0,0,0,${0.12 + i * 0.03})" stroke-width="1.5"/>`;
+    });
+    return `<svg viewBox="0 0 64 64">${p}</svg>`;
+  }
+  function iconLily(c) {
+    let p = '';
+    for (let k = 0; k < 6; k++) p += `<path d="M32 32 Q${k % 2 ? 26 : 24} 16 32 4 Q${k % 2 ? 38 : 40} 16 32 32Z" fill="${c}" stroke="rgba(0,0,0,.15)" transform="rotate(${k * 60} 32 32)"/>`;
+    return `<svg viewBox="0 0 64 64">${p}<circle cx="32" cy="32" r="4" fill="#c9d06a"/><g stroke="#8a3a14" stroke-width="1.5"><path d="M32 32 L24 22 M32 32 L40 22 M32 32 L32 20"/></g></svg>`;
   }
   function iconTulip(c) {
     return `<svg viewBox="0 0 64 64">
-      <path d="M32 58 L32 40" stroke="#4c7a31" stroke-width="3"/>
-      <path d="M18 18 C16 34 22 44 32 44 C42 44 48 34 46 18 L39 26 L32 14 L25 26Z" fill="${c}"/>
-      <path d="M32 14 L25 26 C26 34 28 40 32 44 C34 36 34 24 32 14Z" fill="rgba(0,0,0,.15)"/>
-    </svg>`;
+      <path d="M32 60 L32 40" stroke="#4c7a31" stroke-width="3"/>
+      <path d="M18 16 C16 34 22 44 32 44 C42 44 48 34 46 16 L39 24 L32 12 L25 24Z" fill="${c}"/>
+      <path d="M32 12 L25 24 C26 34 28 40 32 44 C34 36 34 24 32 12Z" fill="rgba(0,0,0,.14)"/></svg>`;
+  }
+  function iconCarnation(c) {
+    let p = '';
+    for (let k = 0; k < 10; k++) p += `<path d="M32 32 L${32 + Math.cos(k * 0.63) * 22} ${32 + Math.sin(k * 0.63) * 22} l3 -3 l2 4 l3 -3Z" fill="${c}"/>`;
+    return `<svg viewBox="0 0 64 64">${p}<circle cx="32" cy="32" r="15" fill="${c}" stroke="rgba(0,0,0,.15)" stroke-dasharray="3 2"/><circle cx="32" cy="32" r="8" fill="${c}" stroke="rgba(0,0,0,.2)" stroke-dasharray="2 2"/></svg>`;
+  }
+  function iconOrchid(c) {
+    return `<svg viewBox="0 0 64 64">
+      <ellipse cx="32" cy="16" rx="7" ry="13" fill="${c}"/><ellipse cx="18" cy="42" rx="6" ry="12" fill="${c}" transform="rotate(50 18 42)"/><ellipse cx="46" cy="42" rx="6" ry="12" fill="${c}" transform="rotate(-50 46 42)"/>
+      <ellipse cx="16" cy="28" rx="13" ry="11" fill="${c}" stroke="rgba(0,0,0,.1)"/><ellipse cx="48" cy="28" rx="13" ry="11" fill="${c}" stroke="rgba(0,0,0,.1)"/>
+      <path d="M26 36 Q32 50 38 36 Q32 40 26 36Z" fill="rgba(0,0,0,.3)"/><circle cx="32" cy="34" r="3" fill="#f3c330"/></svg>`;
+  }
+  function iconHydrangea(c) {
+    let p = '';
+    for (let k = 0; k < 14; k++) {
+      const a = k * 2.4, r = 6 + (k % 3) * 6;
+      const x = 32 + Math.cos(a) * r, y = 32 + Math.sin(a) * r;
+      p += `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><path d="M0 -6 L4 0 L0 6 L-4 0Z M-6 0 L0 -4 L6 0 L0 4Z" fill="${c}" stroke="rgba(0,0,0,.12)"/></g>`;
+    }
+    return `<svg viewBox="0 0 64 64">${p}</svg>`;
+  }
+  function iconLavender(c) {
+    let p = '<path d="M32 62 L32 10" stroke="#5f7d47" stroke-width="2"/>';
+    for (let k = 0; k < 9; k++) p += `<ellipse cx="${32 + (k % 2 ? 4 : -4)}" cy="${12 + k * 4.5}" rx="3.4" ry="4.4" fill="${c}"/>`;
+    return `<svg viewBox="0 0 64 64">${p}</svg>`;
   }
 
   // ---------- building blocks ----------
@@ -104,9 +137,8 @@
   const swatches = (list, value, key) => `
     <div class="swatches" role="radiogroup">
       ${list.map(([label, c]) => `
-        <button class="swatch${c === value ? ' is-on' : ''}${c === 'none' ? ' swatch--none' : ''}" role="radio"
-          aria-checked="${c === value}" data-key="${key}" data-value="${c}" title="${label}"
-          style="--c:${c === 'none' ? 'transparent' : c}"><span class="sr">${label}</span></button>`).join('')}
+        <button class="swatch${c === value ? ' is-on' : ''}" role="radio" aria-checked="${c === value}"
+          data-key="${key}" data-value="${c}" title="${label}" style="--c:${c}"><span class="sr">${label}</span></button>`).join('')}
     </div>`;
 
   const chips = (list, value, key) => `
@@ -118,25 +150,34 @@
     <button class="chip chip--toggle${state[key] ? ' is-on' : ''}" role="switch" aria-checked="${!!state[key]}" data-toggle="${key}">
       <span class="dot"></span>${label}</button>`;
 
+  // which colour each card is showing
+  const cardColour = {};
+  FLOWERS.forEach((f) => { cardColour[f.type] = f.colours ? f.colours[0][1] : null; });
+  const idOf = (f) => (f.colours ? `${f.type}:${cardColour[f.type]}` : f.type);
+
   // ---------- panels ----------
   function renderPanel() {
     const s = state.step;
     tabs.forEach((t, i) => { t.classList.toggle('is-on', i === s); t.setAttribute('aria-selected', i === s); });
     tray.dataset.step = s;
-    const c = state.char;
 
     if (s === 0) {
       const counts = {};
-      state.flowers.forEach((id) => { counts[id] = (counts[id] || 0) + 1; });
+      state.flowers.forEach((id) => { const t = id.split(':')[0]; counts[t] = (counts[t] || 0) + 1; });
       panel.innerHTML = `
-        <p class="panel__lead">Tap a flower to add it to your bouquet <span class="count">${state.flowers.length} / ${MAX_FLOWERS}</span></p>
+        <p class="panel__lead">Tap a flower to add it · pick its colour first <span class="count">${state.flowers.length} / ${MAX_FLOWERS}</span></p>
         <div class="cards">
           ${FLOWERS.map((f) => `
-            <div class="card${counts[f.id] ? ' has' : ''}" data-add="${f.id}" role="button" tabindex="0" aria-label="Add a ${f.name}">
-              <div class="card__icon">${f.icon}</div>
-              <div class="card__name">${f.name}</div>
-              ${counts[f.id] ? `<span class="card__count">${counts[f.id]}</span>
-                <span class="card__minus" data-remove="${f.id}" role="button" tabindex="0" aria-label="Remove a ${f.name}">−</span>` : ''}
+            <div class="card${counts[f.type] ? ' has' : ''}">
+              <div class="card__add" data-add="${f.type}" role="button" tabindex="0" aria-label="Add a ${f.name}">
+                <div class="card__icon">${f.icon(cardColour[f.type])}</div>
+                <div class="card__name">${f.name}</div>
+              </div>
+              ${f.colours && f.colours.length > 1 ? `<div class="card__colours">
+                ${f.colours.map(([label, c]) => `<button class="dot-swatch${c === cardColour[f.type] ? ' is-on' : ''}" data-colour="${f.type}" data-value="${c}" title="${label}" style="--c:${c}"><span class="sr">${label}</span></button>`).join('')}
+              </div>` : ''}
+              ${counts[f.type] ? `<span class="card__count">${counts[f.type]}</span>
+                <span class="card__minus" data-remove="${f.type}" role="button" tabindex="0" aria-label="Remove a ${f.name}">−</span>` : ''}
             </div>`).join('')}
           <div class="card card--clear" data-clear role="button" tabindex="0">
             <div class="card__icon card__icon--text">↺</div><div class="card__name">Start over</div>
@@ -152,18 +193,20 @@
           </div>
         </div>`;
     } else if (s === 2) {
-      const girl = c.gender === 'girl';
       panel.innerHTML = `
-        <div class="rows">
-          <div class="row"><span class="row__label">Graduate</span>${chips([['girl', 'Girl'], ['boy', 'Boy']], c.gender, 'gender')}</div>
-          <div class="row"><span class="row__label">Skin</span>${swatches(SKINS, c.skin, 'skin')}</div>
-          <div class="row"><span class="row__label">Eyes</span>${swatches(EYES, c.eyes, 'eyes')}</div>
-          <div class="row"><span class="row__label">Hair</span>${chips(STYLES[c.gender], c.hairStyle, 'hairStyle')}</div>
-          <div class="row"><span class="row__label">Hair colour</span>${swatches(HAIRS, c.hair, 'hair')}</div>
-          <div class="row"><span class="row__label">Tips</span>${swatches(TIPS, c.tips, 'tips')}</div>
-          <div class="row"><span class="row__label">${girl ? 'Dress' : 'Outfit'}</span>${chips(DRESSES[c.gender], c.dress, 'dress')}</div>
-          <div class="row"><span class="row__label">Colour</span>${swatches(OUTFITS, c.outfit, 'outfit')}</div>
+        <div class="photo-panel">
+          <label class="upload">
+            <input type="file" accept="image/*" id="photoInput" hidden>
+            ${photo ? `<img src="${photo}" alt="">` : '<span class="upload__plus">+</span>'}
+            <span>${photo ? 'Change photo' : 'Add a photo of the graduate'}</span>
+          </label>
+          <div class="rows">
+            <div class="row"><span class="row__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
+            ${photo ? '<div class="row"><span class="row__label"></span><button class="chip" data-remove-photo>Remove photo</button></div>' : ''}
+            <p class="panel__note">The photo stays on this device. It is not uploaded anywhere.</p>
+          </div>
         </div>`;
+      panel.querySelector('#photoInput').addEventListener('change', onPhoto);
     } else if (s === 3) {
       panel.innerHTML = `
         <div class="fields">
@@ -176,9 +219,32 @@
           <button class="chip field__reset" data-reset-text>↺ Original words</button>
         </div>`;
     } else {
-      panel.innerHTML = `<p class="panel__lead panel__lead--centre">Tap your graduate to throw the cap 🎓 · tap a flower to make it twirl</p>`;
+      panel.innerHTML = `<p class="panel__lead panel__lead--centre">Touch the flowers · tap the photo to let petals fall again</p>`;
     }
     apply();
+  }
+
+  // ---------- photo ----------
+  function onPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      // keep it small enough to remember in the browser
+      const max = 720;
+      const k = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k);
+      c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      photo = c.toDataURL('image/jpeg', 0.86);
+      URL.revokeObjectURL(url);
+      try { localStorage.setItem('gf-photo', photo); } catch { flash('Photo added (too large to remember after closing)'); }
+      renderPanel();
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); flash('That file could not be opened as a picture'); };
+    img.src = url;
   }
 
   // ---------- apply state to the page and scene ----------
@@ -193,6 +259,7 @@
     const msg = document.getElementById('tMessage');
     msg.textContent = t.message;
     msg.hidden = !t.message.trim();
+    photoCap.textContent = t.name;
     document.title = `${t.greeting} ${t.name}${t.ending} 🌻`.trim();
     window.bouquet3d?.setTag(t.tag1, t.tag2);
   }
@@ -208,14 +275,15 @@
     }
     applyTexts();
     hint.classList.toggle('is-shown', state.flowers.length === 0 && state.step === 0);
-    window.character?.render(state.char);
-    window.character?.show(state.step >= 2);
+    if (photo) photoImg.src = photo;
+    photoBox.dataset.frame = state.frame;
+    photoBox.classList.toggle('is-shown', !!photo && state.step >= 2);
     document.body.dataset.step = state.step;
     layoutView();
     save();
   }
 
-  /** Shift the 3D picture so the bouquet sits in the free space. */
+  /** Shift the 3D picture so the bouquet sits in the free space (and beside the photo). */
   function layoutView() {
     const b = window.bouquet3d;
     const header = document.querySelector('.title').getBoundingClientRect();
@@ -224,54 +292,47 @@
     document.body.style.setProperty('--tray', `${h - trayBox.top}px`);
     if (!b) return;
     const y = (h - (header.bottom + trayBox.top)) / 2;
-    const x = state.step >= 2 && w > 760 ? w * 0.12 : 0;
+    const x = photo && state.step >= 2 && w > 760 ? w * 0.12 : 0;
     b.setView({ x, y });
   }
 
   // ---------- events ----------
   tabs.forEach((t, i) => t.addEventListener('click', () => {
     state.step = i;
-    if (i === CELEBRATE) window.bouquet3d?.regrow();
     renderPanel();
+    if (i === CELEBRATE) window.bouquet3d?.petalRain();
   }));
 
   panel.addEventListener('click', (e) => {
+    const colourDot = e.target.closest('[data-colour]');
+    if (colourDot) { cardColour[colourDot.dataset.colour] = colourDot.dataset.value; return renderPanel(); }
     const minus = e.target.closest('[data-remove]');
     if (minus) {
-      const i = state.flowers.lastIndexOf(minus.dataset.remove);
-      if (i >= 0) state.flowers.splice(i, 1);
+      const t = minus.dataset.remove;
+      for (let i = state.flowers.length - 1; i >= 0; i--) {
+        if (state.flowers[i].split(':')[0] === t) { state.flowers.splice(i, 1); break; }
+      }
       return renderPanel();
     }
     const add = e.target.closest('[data-add]');
     if (add) {
       if (state.flowers.length >= MAX_FLOWERS) return flash(`Your bouquet is full (${MAX_FLOWERS} flowers)`);
-      state.flowers.push(add.dataset.add);
-      const r = add.getBoundingClientRect();
-      window.magic?.sparkle(r.left + r.width / 2, r.top + r.height / 3, 18, { speed: 2, spread: 2 });
+      state.flowers.push(idOf(FLOWERS.find((f) => f.type === add.dataset.add)));
       return renderPanel();
     }
     if (e.target.closest('[data-clear]')) { state.flowers = []; return renderPanel(); }
     if (e.target.closest('[data-reset-text]')) { state.texts = Object.assign({}, DEFAULT.texts); return renderPanel(); }
-
-    const sw = e.target.closest('[data-key]');
-    if (sw) {
-      const { key, value } = sw.dataset;
-      if (key in state.char) {
-        state.char[key] = value;
-        if (key === 'gender') {
-          state.char.hairStyle = STYLES[value][0][0];
-          state.char.dress = DRESSES[value][0][0];
-        }
-      } else {
-        state[key] = value;
-      }
+    if (e.target.closest('[data-remove-photo]')) {
+      photo = null;
+      try { localStorage.removeItem('gf-photo'); } catch { /* ignore */ }
       return renderPanel();
     }
+    const sw = e.target.closest('[data-key]');
+    if (sw) { state[sw.dataset.key] = sw.dataset.value; return renderPanel(); }
     const tg = e.target.closest('[data-toggle]');
     if (tg) { state[tg.dataset.toggle] = !state[tg.dataset.toggle]; return renderPanel(); }
   });
 
-  // live typing in the Words step
   panel.addEventListener('input', (e) => {
     const k = e.target.dataset.text;
     if (!k) return;
@@ -285,33 +346,16 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); }
   });
 
+  photoBox.addEventListener('click', () => window.bouquet3d?.petalRain());
+
   let flashTimer = null;
   function flash(msg) {
     const el = document.getElementById('flash');
     el.textContent = msg;
     el.classList.add('is-shown');
     clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => el.classList.remove('is-shown'), 2200);
+    flashTimer = setTimeout(() => el.classList.remove('is-shown'), 2400);
   }
-
-  // ---------- falling petals for the celebration ----------
-  const confetti = document.getElementById('confetti');
-  window.celebrate = function () {
-    const w = window.innerWidth;
-    const bits = ['🎓', '🌻', '✨', '🌻', '💫'];
-    for (let k = 0; k < 90; k++) {
-      const s = document.createElement('span');
-      if (k % 3 === 0) { s.textContent = bits[k % bits.length]; s.style.fontSize = 18 + Math.random() * 18 + 'px'; }
-      else s.className = 'petal-bit';
-      s.style.left = Math.random() * w + 'px';
-      s.style.setProperty('--dx', (Math.random() - 0.5) * 200 + 'px');
-      s.style.setProperty('--rot', (Math.random() * 900 - 450) + 'deg');
-      s.style.animationDuration = 2.6 + Math.random() * 2.8 + 's';
-      s.style.animationDelay = Math.random() * 0.8 + 's';
-      confetti.appendChild(s);
-      s.addEventListener('animationend', () => s.remove());
-    }
-  };
 
   window.addEventListener('resize', layoutView);
   document.addEventListener('bouquet3d-ready', apply);
