@@ -374,7 +374,9 @@ h1 {
   display: grid; gap: 8px;
 }
 .ai-box a { color: #ffd77a; }
-.ai-box--error { border-color: rgba(255, 120, 140, .5); color: #ffd0d8; }
+.ai-error { color: #ffc2cc; }
+.ai-more summary { cursor: pointer; color: #cdbfe9; font-weight: 600; }
+.ai-more p { margin: 6px 0; }
 .ai-box__row { display: flex; gap: 6px; }
 .ai-box__row input {
   flex: 1; min-width: 0;

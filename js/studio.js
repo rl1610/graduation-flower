@@ -2,8 +2,8 @@
  * The studio: five steps in a side panel that can be opened and closed.
  *   1. Flowers   pick flowers and their colours
  *   2. Bouquet   paper, ribbon, fairy lights, fillers
- *   3. Photo     add a photo of the graduate: as it is, or as a 3D animated character
- *                (Google's Gemini image AI, with the user's own key); still or gently moving
+ *   3. Photo     add a photo of the graduate: as it is, or as a cute 3D animated character
+ *                (free AI demo on Hugging Face); still or gently moving
  *   4. Words     every line of text, including the bouquet tag
  *   5. Celebrate real petals fall; tap the photo for more
  * Choices (and the photo) are remembered in this browser.
@@ -35,6 +35,7 @@
   const FRAMES = [['polaroid', 'Polaroid'], ['plain', 'No frame']];
   const PHOTO_STYLES = [['original', 'Keep my photo'], ['cartoon', 'Animated']];
   const MOTIONS = [['still', 'Still'], ['living', 'Gently moving']];
+  const WHO = [['girl', 'Girl'], ['boy', 'Boy']];
   const TEXT_FIELDS = [
     ['line', 'Top line'], ['greeting', 'Greeting'], ['name', 'Name'], ['ending', 'After the name'],
     ['degree', 'Degree'], ['uni', 'University'], ['message', 'Your message'], ['tag1', 'Tag line 1'], ['tag2', 'Tag line 2'],
@@ -45,7 +46,7 @@
     step: 0,
     flowers: [],
     paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
-    frame: 'polaroid', photoStyle: 'original', photoMotion: 'still', panelOpen: null,
+    frame: 'polaroid', photoStyle: 'original', photoMotion: 'still', photoWho: 'girl', panelOpen: null,
     texts: {
       line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
       degree: 'BSc (Hons) Applied Computing', uni: 'University of Mauritius',
@@ -64,11 +65,12 @@
   if (state.step > CELEBRATE) state.step = CELEBRATE;
   if (!FRAMES.some(([v]) => v === state.frame)) state.frame = 'polaroid';
 
-  let photo = null, cartoon = null, aiKey = '';
+  let photo = null, cartoon = null, hfToken = '';
   try {
     photo = localStorage.getItem('gf-photo');
     cartoon = localStorage.getItem('gf-photo-anim');
-    aiKey = localStorage.getItem('gf-ai-key') || '';
+    hfToken = localStorage.getItem('gf-hf-token') || '';
+    localStorage.removeItem('gf-ai-key'); // no paid key is used any more
   } catch { /* private mode */ }
   let making = false, makingMsg = '', aiError = '';
 
@@ -76,9 +78,9 @@
     return state.photoStyle === 'cartoon' && cartoon ? cartoon : photo;
   }
 
-  /** Animated character, made by Google's Gemini image AI (needs the user's key). */
+  /** Animated character, made for free by an AI demo on Hugging Face. */
   function makeCartoon() {
-    if (!photo || cartoon || making || aiError || !aiKey || !window.animateCharacter) return;
+    if (!photo || cartoon || making || aiError || !window.animateCharacter) return;
     making = true;
     makingMsg = 'Getting ready…';
     if (state.step === 2) renderPanel();
@@ -87,7 +89,7 @@
       const el = panel.querySelector('.making');
       if (el) el.textContent = msg;
     };
-    window.animateCharacter(photo, aiKey, status)
+    window.animateCharacter(photo, { who: state.photoWho, token: hfToken }, status)
       .then((url) => {
         cartoon = url;
         try { localStorage.setItem('gf-photo-anim', url); } catch { /* too large to keep */ }
@@ -231,26 +233,25 @@
       const anim = state.photoStyle === 'cartoon';
       let aiBlock = '';
       if (photo && anim) {
-        if (!aiKey) {
-          aiBlock = `
-            <div class="ai-box">
-              <p><b>Animated</b> uses Google's Gemini image AI to turn the photo into a 3D animated character.
-              Paste a Google AI key (create one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>).
-              Each picture costs a few cents on that Google account, and the photo is sent to Google to be transformed.
-              The key is kept only in this browser.</p>
+        let status = '';
+        if (making) status = `<span class="making">${makingMsg}</span>`;
+        else if (aiError) status = `<p class="ai-error">${esc(aiError)}</p><div class="chips"><button class="chip is-on" data-retry>Try again</button></div>`;
+        else if (cartoon) status = '<div class="chips"><button class="chip" data-remake>✨ Make a new one</button></div>';
+        aiBlock = `
+          <div class="ai-box">
+            <div class="group"><span class="group__label">Who's in the photo?</span>${chips(WHO, state.photoWho, 'photoWho')}</div>
+            ${status}
+            <details class="ai-more"${hfToken ? '' : ''}>
+              <summary>Out of free tries?</summary>
+              <p>The animated look is made for free by an AI demo on Hugging Face, which gives everyone some tries each day.
+              For more, make a free account and paste a token from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> (a "Read" token is enough).</p>
               <div class="ai-box__row">
-                <input type="password" id="aiKeyInput" placeholder="Paste your Google AI key" autocomplete="off" spellcheck="false">
-                <button class="chip is-on" data-save-key>Save key</button>
+                <input type="password" id="hfTokenInput" placeholder="${hfToken ? 'Token saved' : 'hf_… (optional)'}" autocomplete="off" spellcheck="false">
+                <button class="chip" data-save-token>Save</button>
+                ${hfToken ? '<button class="chip" data-forget-token>Remove</button>' : ''}
               </div>
-            </div>`;
-        } else if (making) {
-          aiBlock = `<div class="ai-box"><span class="making">${makingMsg}</span></div>`;
-        } else if (aiError) {
-          aiBlock = `<div class="ai-box ai-box--error"><p>${esc(aiError)}</p>
-            <div class="chips"><button class="chip is-on" data-retry>Try again</button><button class="chip" data-forget-key>Change key</button></div></div>`;
-        } else if (cartoon) {
-          aiBlock = `<div class="chips"><button class="chip" data-remake>Make a new version</button><button class="chip" data-forget-key>Remove key</button></div>`;
-        }
+            </details>
+          </div>`;
       }
       panel.innerHTML = `
         <div class="photo-panel">
@@ -265,7 +266,7 @@
           <div class="group"><span class="group__label">Motion</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>` : ''}
           <div class="group"><span class="group__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
           ${photo ? '<button class="chip" data-remove-photo>Remove photo</button>' : ''}
-          <p class="panel__note">${anim && photo ? 'Your original photo stays on this device; only the Animated version is made by Google.' : 'The photo stays on this device. It is not uploaded anywhere.'}</p>
+          <p class="panel__note">${anim && photo ? 'Free and fun ✨ To make the animated version, the photo is sent to the PhotoMaker-Style AI demo on Hugging Face. The original stays here.' : 'The photo stays on this device. It is not uploaded anywhere.'}</p>
         </div>`;
       panel.querySelector('#photoInput').addEventListener('change', onPhoto);
     } else if (s === 3) {
@@ -401,18 +402,17 @@
     }
     if (e.target.closest('[data-clear]')) { state.flowers = []; return renderPanel(); }
     if (e.target.closest('[data-reset-text]')) { state.texts = Object.assign({}, DEFAULT.texts); return renderPanel(); }
-    if (e.target.closest('[data-save-key]')) {
-      const v = (panel.querySelector('#aiKeyInput')?.value || '').trim();
-      if (!v) return flash('Paste your key first');
-      aiKey = v;
+    if (e.target.closest('[data-save-token]')) {
+      const v = (panel.querySelector('#hfTokenInput')?.value || '').trim();
+      if (!v) return flash('Paste your token first');
+      hfToken = v;
       aiError = '';
-      try { localStorage.setItem('gf-ai-key', v); } catch { /* private mode */ }
+      try { localStorage.setItem('gf-hf-token', v); } catch { /* private mode */ }
       return renderPanel();
     }
-    if (e.target.closest('[data-forget-key]')) {
-      aiKey = '';
-      aiError = '';
-      try { localStorage.removeItem('gf-ai-key'); } catch { /* ignore */ }
+    if (e.target.closest('[data-forget-token]')) {
+      hfToken = '';
+      try { localStorage.removeItem('gf-hf-token'); } catch { /* ignore */ }
       return renderPanel();
     }
     if (e.target.closest('[data-retry]')) { aiError = ''; return renderPanel(); }
@@ -428,7 +428,16 @@
       return renderPanel();
     }
     const sw = e.target.closest('[data-key]');
-    if (sw) { state[sw.dataset.key] = sw.dataset.value; return renderPanel(); }
+    if (sw) {
+      const { key, value } = sw.dataset;
+      if (key === 'photoWho' && value !== state.photoWho) {
+        cartoon = null;
+        aiError = '';
+        try { localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
+      }
+      state[key] = value;
+      return renderPanel();
+    }
     const tg = e.target.closest('[data-toggle]');
     if (tg) { state[tg.dataset.toggle] = !state[tg.dataset.toggle]; return renderPanel(); }
   });
