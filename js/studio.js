@@ -2,7 +2,7 @@
  * The studio: five steps in a tray at the bottom of the screen.
  *   1. Flowers   pick flowers and their colours
  *   2. Bouquet   paper, ribbon, fairy lights, fillers
- *   3. Photo     add a photo of the graduate, in a frame
+ *   3. Photo     add a photo of the graduate: as it is or animated, still or gently moving
  *   4. Words     every line of text, including the bouquet tag
  *   5. Celebrate the tray tucks away; real petals fall
  * Choices (and the photo) are remembered in this browser.
@@ -31,7 +31,9 @@
   ];
   const PAPERS = [['Kraft', '#c3925f'], ['Cream', '#efe2cc'], ['Black', '#2a2730'], ['Blush', '#f2b8c6'], ['Lavender', '#c7b5ea'], ['Navy', '#2c3a66']];
   const RIBBONS = [['Navy', '#1d2a5c'], ['Gold', '#d4a537'], ['Red', '#a3122a'], ['White', '#f4f1ea'], ['Pink', '#e88aa8'], ['Black', '#16141b']];
-  const FRAMES = [['polaroid', 'Polaroid'], ['gold', 'Gold frame'], ['plain', 'No frame']];
+  const FRAMES = [['polaroid', 'Polaroid'], ['plain', 'No frame']];
+  const PHOTO_STYLES = [['original', 'Keep my photo'], ['cartoon', 'Animated']];
+  const MOTIONS = [['still', 'Still'], ['living', 'Gently moving']];
   const TEXT_FIELDS = [
     ['line', 'Top line'], ['greeting', 'Greeting'], ['name', 'Name'], ['ending', 'After the name'],
     ['degree', 'Degree'], ['uni', 'University'], ['message', 'Your message'], ['tag1', 'Tag line 1'], ['tag2', 'Tag line 2'],
@@ -42,7 +44,7 @@
     step: 0,
     flowers: [],
     paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
-    frame: 'polaroid',
+    frame: 'polaroid', photoStyle: 'original', photoMotion: 'still',
     texts: {
       line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
       degree: 'BSc (Hons) Applied Computing', uni: 'University of Mauritius',
@@ -59,9 +61,29 @@
   const fromUrl = new URLSearchParams(location.search).get('name');
   if (fromUrl) state.texts.name = fromUrl.slice(0, 40);
   if (state.step > CELEBRATE) state.step = CELEBRATE;
+  if (!FRAMES.some(([v]) => v === state.frame)) state.frame = 'polaroid';
 
   let photo = null;
   try { photo = localStorage.getItem('gf-photo'); } catch { /* private mode */ }
+  let cartoon = null;       // the animated version, made from the photo when needed
+  let making = false;
+
+  function shownPhoto() {
+    return state.photoStyle === 'cartoon' && cartoon ? cartoon : photo;
+  }
+
+  function makeCartoon() {
+    if (!photo || cartoon || making || !window.cartoonify) return;
+    making = true;
+    if (state.step === 2) renderPanel();
+    // let the "making" message paint before the heavy work
+    setTimeout(() => {
+      window.cartoonify(photo)
+        .then((url) => { cartoon = url; })
+        .catch(() => { flash('Could not make the animated version'); state.photoStyle = 'original'; })
+        .finally(() => { making = false; renderPanel(); });
+    }, 60);
+  }
 
   const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* full or private */ } };
 
@@ -197,10 +219,13 @@
         <div class="photo-panel">
           <label class="upload">
             <input type="file" accept="image/*" id="photoInput" hidden>
-            ${photo ? `<img src="${photo}" alt="">` : '<span class="upload__plus">+</span>'}
+            ${photo ? `<img src="${shownPhoto()}" alt="">` : '<span class="upload__plus">+</span>'}
             <span>${photo ? 'Change photo' : 'Add a photo of the graduate'}</span>
           </label>
           <div class="rows">
+            ${photo ? `<div class="row"><span class="row__label">Style</span>${chips(PHOTO_STYLES, state.photoStyle, 'photoStyle')}
+              ${making ? '<span class="making">Making your animated photo…</span>' : ''}</div>
+            <div class="row"><span class="row__label">Motion</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>` : ''}
             <div class="row"><span class="row__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
             ${photo ? '<div class="row"><span class="row__label"></span><button class="chip" data-remove-photo>Remove photo</button></div>' : ''}
             <p class="panel__note">The photo stays on this device. It is not uploaded anywhere.</p>
@@ -239,6 +264,7 @@
       c.height = Math.round(img.height * k);
       c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
       photo = c.toDataURL('image/jpeg', 0.86);
+      cartoon = null;
       URL.revokeObjectURL(url);
       try { localStorage.setItem('gf-photo', photo); } catch { flash('Photo added (too large to remember after closing)'); }
       renderPanel();
@@ -275,8 +301,10 @@
     }
     applyTexts();
     hint.classList.toggle('is-shown', state.flowers.length === 0 && state.step === 0);
-    if (photo) photoImg.src = photo;
+    if (state.photoStyle === 'cartoon' && !cartoon) makeCartoon();
+    if (photo) photoImg.src = shownPhoto();
     photoBox.dataset.frame = state.frame;
+    photoBox.classList.toggle('is-living', state.photoMotion === 'living');
     photoBox.classList.toggle('is-shown', !!photo && state.step >= 2);
     document.body.dataset.step = state.step;
     layoutView();
@@ -324,6 +352,7 @@
     if (e.target.closest('[data-reset-text]')) { state.texts = Object.assign({}, DEFAULT.texts); return renderPanel(); }
     if (e.target.closest('[data-remove-photo]')) {
       photo = null;
+      cartoon = null;
       try { localStorage.removeItem('gf-photo'); } catch { /* ignore */ }
       return renderPanel();
     }
