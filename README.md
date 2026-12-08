@@ -18,15 +18,16 @@ A side panel (open it with **✿ Customise**, close it with ✕) has five steps:
 2. **Bouquet**: the look (realistic 3D or **ASCII art**, the same live bouquet
    drawn as glowing coloured text), paper colour, ribbon colour, fairy lights,
    baby's breath, eucalyptus.
-3. **Photo**: add a photo of the graduate. Keep it as it is, or choose
+3. **Photos**: add up to 6 polaroids (the graduate, friends, family), each with
+   its own caption. Keep each one as it is, or choose
    **Animated** ✨ to turn it into a cute 3D animated character, for free, no
    account needed. It tries two free AI demos on Hugging Face: PhotoMaker-Style
    ("Disney Character" style), then Kolors Portrait if the first is busy or out
    of free time for the day (a free Hugging Face token gives more tries). The
-   photo is sent to those demos to make the picture. Still or gently moving, in
-   a Polaroid or with no frame.
+   photo is sent to those demos to make the picture. Still or gently moving, as
+   polaroids or with no frame; they are arranged around the bouquet.
 4. **Words**: change every line of text, including the tag on the bouquet.
-5. **Celebrate**: real petals in the bouquet's colours fall; tap the photo
+5. **Celebrate**: real petals in the bouquet's colours fall; tap a photo
    to let them fall again.
 
 The flowers move like real ones: a gentle breeze travels across the bouquet,

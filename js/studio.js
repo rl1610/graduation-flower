@@ -2,16 +2,17 @@
  * The studio: five steps in a side panel that can be opened and closed.
  *   1. Flowers   pick flowers and their colours
  *   2. Bouquet   paper, ribbon, fairy lights, fillers
- *   3. Photo     add a photo of the graduate: as it is, or as a cute 3D animated character
- *                (free AI demo on Hugging Face); still or gently moving
+ *   3. Photos    up to 6 polaroids: each as it is, or as a cute 3D animated character
+ *                (free AI demos on Hugging Face), with its own caption; still or gently moving
  *   4. Words     every line of text, including the bouquet tag
- *   5. Celebrate real petals fall; tap the photo for more
- * Choices (and the photo) are remembered in this browser.
+ *   5. Celebrate real petals fall; tap a photo for more
+ * Choices (and the photos) are remembered in this browser.
  */
 (function () {
   'use strict';
 
   const MAX_FLOWERS = 24;
+  const MAX_PHOTOS = 6;
   const CELEBRATE = 4;
   const YEAR = String(new Date().getFullYear());
 
@@ -47,7 +48,9 @@
     step: 0,
     flowers: [],
     look: 'real', paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
-    frame: 'polaroid', photoStyle: 'original', photoMotion: 'still', photoWho: 'girl', panelOpen: null,
+    frame: 'polaroid', photoMotion: 'still', panelOpen: null,
+    photos: [],        // [{ id, style: 'original'|'cartoon', who: 'girl'|'boy', caption }]
+    sel: null,         // the photo being edited
     texts: {
       line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
       degree: 'BSc (Hons) Applied Computing', uni: 'University of Mauritius',
@@ -66,37 +69,57 @@
   if (state.step > CELEBRATE) state.step = CELEBRATE;
   if (!FRAMES.some(([v]) => v === state.frame)) state.frame = 'polaroid';
 
-  let photo = null, cartoon = null, hfToken = '';
-  try {
-    photo = localStorage.getItem('gf-photo');
-    cartoon = localStorage.getItem('gf-photo-anim');
-    hfToken = localStorage.getItem('gf-hf-token') || '';
-    localStorage.removeItem('gf-ai-key'); // no paid key is used any more
-  } catch { /* private mode */ }
-  let making = false, makingMsg = '', aiError = '';
+  // Pictures live in their own storage keys (they are big); state.photos keeps the details.
+  const imgs = {};      // id -> { src, anim, making, msg, error }
+  let hfToken = '';
+  const get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const put = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
+  const drop = (k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } };
+  hfToken = get('gf-hf-token') || '';
+  drop('gf-ai-key'); // no paid key is used any more
 
-  function shownPhoto() {
-    return state.photoStyle === 'cartoon' && cartoon ? cartoon : photo;
+  // move a single photo from the earlier version into the new list
+  if (!Array.isArray(state.photos)) state.photos = [];
+  const oldPhoto = get('gf-photo');
+  if (oldPhoto && !state.photos.length) {
+    state.photos.push({ id: 'p1', style: state.photoStyle === 'cartoon' ? 'cartoon' : 'original', who: state.photoWho === 'boy' ? 'boy' : 'girl', caption: '' });
+    put('gf-p-p1', oldPhoto);
+    const oldAnim = get('gf-photo-anim');
+    if (oldAnim) put('gf-pa-p1', oldAnim);
+    drop('gf-photo'); drop('gf-photo-anim');
   }
+  delete state.photoStyle; delete state.photoWho;
+  state.photos = state.photos.filter((p) => {
+    const src = get(`gf-p-${p.id}`);
+    if (!src) return false;
+    imgs[p.id] = { src, anim: get(`gf-pa-${p.id}`), making: false, msg: '', error: '' };
+    return true;
+  });
+  if (!state.photos.some((p) => p.id === state.sel)) state.sel = state.photos[0]?.id || null;
 
-  /** Animated character, made for free by an AI demo on Hugging Face. */
-  function makeCartoon() {
-    if (!photo || cartoon || making || aiError || !window.animateCharacter) return;
-    making = true;
-    makingMsg = 'Getting ready…';
+  const photoOf = (id) => state.photos.find((p) => p.id === id);
+  const shownSrc = (p) => (p.style === 'cartoon' && imgs[p.id]?.anim ? imgs[p.id].anim : imgs[p.id]?.src);
+
+  /** Animated character for one photo, made for free by AI demos on Hugging Face (one at a time). */
+  function makeCartoon(p) {
+    const im = imgs[p.id];
+    if (!im || im.anim || im.making || im.error || !window.animateCharacter) return;
+    if (Object.values(imgs).some((x) => x.making)) return; // the next one starts when this finishes
+    im.making = true;
+    im.msg = 'Getting ready…';
     if (state.step === 2) renderPanel();
     const status = (msg) => {
-      makingMsg = msg;
-      const el = panel.querySelector('.making');
+      im.msg = msg;
+      const el = panel.querySelector(`.making[data-for="${p.id}"]`);
       if (el) el.textContent = msg;
     };
-    window.animateCharacter(photo, { who: state.photoWho, token: hfToken }, status)
+    window.animateCharacter(im.src, { who: p.who, token: hfToken }, status)
       .then((url) => {
-        cartoon = url;
-        try { localStorage.setItem('gf-photo-anim', url); } catch { /* too large to keep */ }
+        im.anim = url;
+        if (!put(`gf-pa-${p.id}`, url)) flash('Animated photo made (too large to remember after closing)');
       })
-      .catch((e) => { aiError = e.message || 'The AI could not make the picture'; })
-      .finally(() => { making = false; renderPanel(); });
+      .catch((e) => { im.error = e.message || 'The AI could not make the picture'; })
+      .finally(() => { im.making = false; renderPanel(); });
   }
 
   const save = () => { try { localStorage.setItem('gf-state', JSON.stringify(state)); } catch { /* full or private */ } };
@@ -107,9 +130,7 @@
   const tabs = tray.querySelectorAll('.tab');
   const panel = document.getElementById('panel');
   const hint = document.getElementById('emptyHint');
-  const photoBox = document.getElementById('photo');
-  const photoImg = document.getElementById('photoImg');
-  const photoCap = document.getElementById('photoCaption');
+  const photosBox = document.getElementById('photos');
 
   // ---------- small card icons ----------
   function iconDisc(petal, edge, centre, n, rc) {
@@ -184,6 +205,11 @@
       ${list.map(([v, label]) => `<button class="chip${v === value ? ' is-on' : ''}" role="radio" aria-checked="${v === value}" data-key="${key}" data-value="${v}">${label}</button>`).join('')}
     </div>`;
 
+  const pchips = (list, value, key) => `
+    <div class="chips" role="radiogroup">
+      ${list.map(([v, label]) => `<button class="chip${v === value ? ' is-on' : ''}" role="radio" aria-checked="${v === value}" data-pkey="${key}" data-value="${v}">${label}</button>`).join('')}
+    </div>`;
+
   const toggle = (key, label) => `
     <button class="chip chip--toggle${state[key] ? ' is-on' : ''}" role="switch" aria-checked="${!!state[key]}" data-toggle="${key}">
       <span class="dot"></span>${label}</button>`;
@@ -232,45 +258,63 @@
           </div>
         </div>`;
     } else if (s === 2) {
-      const anim = state.photoStyle === 'cartoon';
-      let aiBlock = '';
-      if (photo && anim) {
-        let status = '';
-        if (making) status = `<span class="making">${makingMsg}</span>`;
-        else if (aiError) status = `<p class="ai-error">${esc(aiError)}</p><div class="chips"><button class="chip is-on" data-retry>Try again</button></div>`;
-        else if (cartoon) status = '<div class="chips"><button class="chip" data-remake>✨ Make a new one</button></div>';
-        aiBlock = `
-          <div class="ai-box">
-            <div class="group"><span class="group__label">Who's in the photo?</span>${chips(WHO, state.photoWho, 'photoWho')}</div>
-            ${status}
-            <details class="ai-more"${hfToken ? '' : ''}>
-              <summary>Out of free tries?</summary>
-              <p>The animated look is made for free by an AI demo on Hugging Face, which gives everyone some tries each day.
-              For more, make a free account and paste a token from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> (a "Read" token is enough).</p>
-              <div class="ai-box__row">
-                <input type="password" id="hfTokenInput" placeholder="${hfToken ? 'Token saved' : 'hf_… (optional)'}" autocomplete="off" spellcheck="false">
-                <button class="chip" data-save-token>Save</button>
-                ${hfToken ? '<button class="chip" data-forget-token>Remove</button>' : ''}
-              </div>
-            </details>
-          </div>`;
+      const p = photoOf(state.sel);
+      const im = p && imgs[p.id];
+      let detail = '';
+      if (p) {
+        const anim = p.style === 'cartoon';
+        let aiBlock = '';
+        if (anim) {
+          let status = '';
+          if (im.making) status = `<span class="making" data-for="${p.id}">${im.msg}</span>`;
+          else if (im.error) status = `<p class="ai-error">${esc(im.error)}</p><div class="chips"><button class="chip is-on" data-retry>Try again</button></div>`;
+          else if (im.anim) status = '<div class="chips"><button class="chip" data-remake>✨ Make a new one</button></div>';
+          else if (Object.values(imgs).some((x) => x.making)) status = '<span class="making">Waiting for the other photo to finish…</span>';
+          aiBlock = `
+            <div class="ai-box">
+              <div class="group"><span class="group__label">Who's in the photo?</span>${pchips(WHO, p.who, 'who')}</div>
+              ${status}
+              <details class="ai-more">
+                <summary>Out of free tries?</summary>
+                <p>The animated look is made for free by AI demos on Hugging Face, which give everyone some tries each day.
+                For more, make a free account and paste a token from <a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a> (a "Read" token is enough).</p>
+                <div class="ai-box__row">
+                  <input type="password" id="hfTokenInput" placeholder="${hfToken ? 'Token saved' : 'hf_… (optional)'}" autocomplete="off" spellcheck="false">
+                  <button class="chip" data-save-token>Save</button>
+                  ${hfToken ? '<button class="chip" data-forget-token>Remove</button>' : ''}
+                </div>
+              </details>
+            </div>`;
+        }
+        detail = `
+          <div class="group"><span class="group__label">This photo</span>${pchips(PHOTO_STYLES, p.style, 'style')}</div>
+          ${aiBlock}
+          <label class="field" style="width:100%"><span>Caption</span>
+            <input type="text" data-caption maxlength="32" value="${esc(p.caption)}" placeholder="${state.photos[0] === p ? esc(state.texts.name) : 'e.g. Best friends ♡'}">
+          </label>
+          <button class="chip" data-remove-photo>Remove this photo</button>`;
       }
       panel.innerHTML = `
         <div class="photo-panel">
-          <label class="upload">
-            <input type="file" accept="image/*" id="photoInput" hidden>
-            ${photo ? `<img src="${shownPhoto()}" alt="">` : '<span class="upload__plus">+</span>'}
-            <span>${photo ? 'Change photo' : 'Add a photo of the graduate'}</span>
-          </label>
-          ${photo ? `
-          <div class="group"><span class="group__label">Style</span>${chips(PHOTO_STYLES, state.photoStyle, 'photoStyle')}</div>
-          ${aiBlock}
-          <div class="group"><span class="group__label">Motion</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>` : ''}
-          <div class="group"><span class="group__label">Frame</span>${chips(FRAMES, state.frame, 'frame')}</div>
-          ${photo ? '<button class="chip" data-remove-photo>Remove photo</button>' : ''}
-          <p class="panel__note">${anim && photo ? 'Free and fun ✨ To make the animated version, the photo is sent to the PhotoMaker-Style AI demo on Hugging Face. The original stays here.' : 'The photo stays on this device. It is not uploaded anywhere.'}</p>
+          <p class="panel__lead">Add up to ${MAX_PHOTOS} polaroids <span class="count">${state.photos.length} / ${MAX_PHOTOS}</span></p>
+          <div class="photo-strip">
+            ${state.photos.map((ph) => `
+              <button class="thumb${ph.id === state.sel ? ' is-on' : ''}" data-sel="${ph.id}" title="Edit this photo">
+                <img src="${shownSrc(ph)}" alt="">${ph.style === 'cartoon' ? '<span class="thumb__badge">✨</span>' : ''}
+              </button>`).join('')}
+            ${state.photos.length < MAX_PHOTOS ? `
+              <label class="thumb thumb--add" title="Add a photo">
+                <input type="file" accept="image/*" id="photoInput" multiple hidden><span>+</span>
+              </label>` : ''}
+          </div>
+          ${state.photos.length ? '' : '<p class="panel__note">Add photos of the graduate, friends or family.</p>'}
+          ${detail}
+          ${state.photos.length ? `
+            <div class="group"><span class="group__label">Motion (all photos)</span>${chips(MOTIONS, state.photoMotion, 'photoMotion')}</div>
+            <div class="group"><span class="group__label">Frame (all photos)</span>${chips(FRAMES, state.frame, 'frame')}</div>` : ''}
+          <p class="panel__note">${p && p.style === 'cartoon' ? 'Free and fun ✨ To make the animated version, the photo is sent to free AI demos on Hugging Face. The original stays here.' : 'Photos stay on this device. They are not uploaded anywhere.'}</p>
         </div>`;
-      panel.querySelector('#photoInput').addEventListener('change', onPhoto);
+      panel.querySelector('#photoInput')?.addEventListener('change', onPhoto);
     } else if (s === 3) {
       panel.innerHTML = `
         <div class="fields">
@@ -283,35 +327,116 @@
           <button class="chip field__reset" data-reset-text>↺ Original words</button>
         </div>`;
     } else {
-      panel.innerHTML = `<p class="panel__lead panel__lead--centre">Touch the flowers · tap the photo to let petals fall again</p>`;
+      panel.innerHTML = `<p class="panel__lead panel__lead--centre">Touch the flowers · tap a photo to let petals fall again</p>`;
     }
     apply();
   }
 
-  // ---------- photo ----------
-  function onPhoto(e) {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = () => {
-      // keep it small enough to remember in the browser
-      const max = 1200;
-      const k = Math.min(1, max / Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = Math.round(img.width * k);
-      c.height = Math.round(img.height * k);
-      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-      photo = c.toDataURL('image/jpeg', 0.88);
-      cartoon = null;
-      aiError = '';
-      try { localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
-      URL.revokeObjectURL(url);
-      try { localStorage.setItem('gf-photo', photo); } catch { flash('Photo added (too large to remember after closing)'); }
-      renderPanel();
-    };
-    img.onerror = () => { URL.revokeObjectURL(url); flash('That file could not be opened as a picture'); };
-    img.src = url;
+  // ---------- photos ----------
+  function readPhoto(file) {
+    return new Promise((resolve) => {
+      const img = new Image();
+      const url = URL.createObjectURL(file);
+      img.onload = () => {
+        // keep it small enough to remember in the browser
+        const max = 1100;
+        const k = Math.min(1, max / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k);
+        c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        resolve(c.toDataURL('image/jpeg', 0.86));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(null); };
+      img.src = url;
+    });
+  }
+
+  async function onPhoto(e) {
+    const files = [...(e.target.files || [])].slice(0, MAX_PHOTOS - state.photos.length);
+    for (const file of files) {
+      const src = await readPhoto(file);
+      if (!src) { flash('That file could not be opened as a picture'); continue; }
+      const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      imgs[id] = { src, anim: null, making: false, msg: '', error: '' };
+      state.photos.push({ id, style: 'original', who: 'girl', caption: '' });
+      state.sel = id;
+      if (!put(`gf-p-${id}`, src)) flash('Photo added (too many to remember after closing)');
+    }
+    renderPanel();
+  }
+
+  /** Keep the polaroids on the page in step with state.photos. */
+  function renderPhotos() {
+    const ids = new Set(state.photos.map((p) => p.id));
+    photosBox.querySelectorAll('.photo').forEach((el) => { if (!ids.has(el.dataset.id)) el.remove(); });
+    state.photos.forEach((p, i) => {
+      let el = photosBox.querySelector(`.photo[data-id="${p.id}"]`);
+      if (!el) {
+        el = document.createElement('figure');
+        el.className = 'photo';
+        el.dataset.id = p.id;
+        el.innerHTML = '<div class="photo__frame"><div class="photo__pic"><img alt=""></div><figcaption></figcaption></div>';
+        photosBox.appendChild(el);
+      }
+      const src = shownSrc(p);
+      const img = el.querySelector('img');
+      if (img.getAttribute('src') !== src) img.src = src;
+      img.alt = p.caption || (i === 0 ? state.texts.name : 'Photo');
+      el.querySelector('figcaption').textContent = p.caption || (i === 0 ? state.texts.name : '');
+      el.dataset.frame = state.frame;
+      el.classList.toggle('is-living', state.photoMotion === 'living');
+      el.style.animationDelay = `${-i * 1.3}s`;
+    });
+    photosBox.classList.toggle('is-shown', state.step >= 2);
+    placePhotos();
+  }
+
+  /** Arrange the polaroids beside the bouquet: on the left when the panel is open, both sides when closed. */
+  let photoArea = { left: 0, right: 0 };
+  function placePhotos() {
+    const w = window.innerWidth, h = window.innerHeight;
+    const n = state.photos.length;
+    const els = [...photosBox.querySelectorAll('.photo')];
+    photoArea = { left: 0, right: 0 };
+    if (!n || state.step < 2) return;
+    const top = document.querySelector('.title').getBoundingClientRect().bottom + 10;
+    if (w <= 760) {
+      // phones: a small fan in the bottom-left corner
+      const pw = Math.min(w * 0.26, 120);
+      els.forEach((el, i) => {
+        el.style.width = `${pw}px`;
+        el.style.left = `${w * 0.05 + pw / 2 + i * pw * 0.42}px`;
+        el.style.top = `${h * 0.66 + (i % 2) * 14}px`;
+        el.style.setProperty('--r', `${(i % 2 ? 5 : -5) + (i % 3) - 1}deg`);
+        el.style.zIndex = String(i + 1);
+      });
+      return;
+    }
+    const panelOpen = state.panelOpen;
+    const leftN = panelOpen ? n : Math.ceil(n / 2);
+    const area = Math.min(w * (panelOpen ? 0.3 : 0.25), 360);
+    const sides = [{ k: leftN, cx: area / 2 }, { k: n - leftN, cx: w - area / 2 }];
+    let idx = 0;
+    sides.forEach(({ k, cx }, s) => {
+      if (!k) return;
+      if (s === 0) photoArea.left = area; else photoArea.right = area;
+      const avail = h - top - 20;
+      // polaroid height ≈ 1.45 × width; overlap them when there are several
+      const ph = Math.min(avail / (1 + (k - 1) * 0.62), area * 0.9 * 1.45);
+      const pw = Math.min(ph / 1.45, area * 0.88, 290);
+      const step = k > 1 ? (avail - pw * 1.45) / (k - 1) : 0;
+      for (let j = 0; j < k; j++, idx++) {
+        const el = els[idx];
+        const zig = (j % 2 ? 1 : -1) * area * 0.08;
+        el.style.width = `${pw}px`;
+        el.style.left = `${cx + zig}px`;
+        el.style.top = `${top + pw * 0.725 + j * step + (k === 1 ? (avail - pw * 1.45) / 2 : 0)}px`;
+        el.style.setProperty('--r', `${(j % 2 ? 1 : -1) * (3 + (idx % 3) * 1.5)}deg`);
+        el.style.zIndex = String(j + 1);
+      }
+    });
   }
 
   // ---------- apply state to the page and scene ----------
@@ -326,7 +451,6 @@
     const msg = document.getElementById('tMessage');
     msg.textContent = t.message;
     msg.hidden = !t.message.trim();
-    photoCap.textContent = t.name;
     document.title = `${t.greeting} ${t.name}${t.ending} 🌻`.trim();
     window.bouquet3d?.setTag(t.tag1, t.tag2);
   }
@@ -343,12 +467,9 @@
     }
     applyTexts();
     hint.classList.toggle('is-shown', state.flowers.length === 0 && state.step === 0);
-    if (state.photoStyle === 'cartoon' && !cartoon) makeCartoon();
-    if (photo) photoImg.src = shownPhoto();
-    photoBox.dataset.frame = state.frame;
-    photoBox.classList.toggle('is-living', state.photoMotion === 'living');
-    photoBox.classList.toggle('is-shown', !!photo && state.step >= 2);
+    state.photos.filter((p) => p.style === 'cartoon').forEach(makeCartoon);
     document.body.dataset.step = state.step;
+    renderPhotos();
     layoutView();
     save();
   }
@@ -357,6 +478,7 @@
   function setPanel(open) {
     state.panelOpen = open;
     document.body.classList.toggle('panel-open', open);
+    renderPhotos();
     tray.setAttribute('aria-hidden', String(!open));
     toggleBtn.setAttribute('aria-expanded', String(open));
     layoutView();
@@ -370,11 +492,12 @@
     const h = window.innerHeight, w = window.innerWidth;
     const wide = w > 760;
     const panelW = state.panelOpen && wide ? tray.getBoundingClientRect().width + 16 : 0;
-    const photoShown = photo && state.step >= 2 && wide;
-    const left = photoShown ? Math.min(w * 0.3, 360) : 0;
-    const right = w - panelW;
+    placePhotos();
+    const left = wide ? photoArea.left : 0;
+    const rightReserved = Math.max(panelW, wide ? photoArea.right : 0);
+    const right = w - rightReserved;
     document.body.style.setProperty('--free-left', `${left}px`);
-    document.body.style.setProperty('--free-right', `${panelW}px`);
+    document.body.style.setProperty('--free-right', `${rightReserved}px`);
     if (!b) return;
     b.setView({ x: (left + right) / 2 - w / 2, y: (h - (header.bottom + h)) / 2 + 10 });
   }
@@ -409,7 +532,7 @@
       const v = (panel.querySelector('#hfTokenInput')?.value || '').trim();
       if (!v) return flash('Paste your token first');
       hfToken = v;
-      aiError = '';
+      Object.values(imgs).forEach((x) => { x.error = ''; });
       try { localStorage.setItem('gf-hf-token', v); } catch { /* private mode */ }
       return renderPanel();
     }
@@ -418,26 +541,36 @@
       try { localStorage.removeItem('gf-hf-token'); } catch { /* ignore */ }
       return renderPanel();
     }
-    if (e.target.closest('[data-retry]')) { aiError = ''; return renderPanel(); }
-    if (e.target.closest('[data-remake]')) {
-      cartoon = null;
-      try { localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
+    const sel = e.target.closest('[data-sel]');
+    if (sel) { state.sel = sel.dataset.sel; return renderPanel(); }
+    const p = photoOf(state.sel);
+    if (p && e.target.closest('[data-retry]')) { imgs[p.id].error = ''; return renderPanel(); }
+    if (p && e.target.closest('[data-remake]')) {
+      imgs[p.id].anim = null;
+      drop(`gf-pa-${p.id}`);
       return renderPanel();
     }
-    if (e.target.closest('[data-remove-photo]')) {
-      photo = null;
-      cartoon = null;
-      try { localStorage.removeItem('gf-photo'); localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
+    if (p && e.target.closest('[data-remove-photo]')) {
+      drop(`gf-p-${p.id}`); drop(`gf-pa-${p.id}`);
+      delete imgs[p.id];
+      state.photos = state.photos.filter((x) => x !== p);
+      state.sel = state.photos[state.photos.length - 1]?.id || null;
+      return renderPanel();
+    }
+    const pk = e.target.closest('[data-pkey]');
+    if (p && pk) {
+      const { pkey, value } = pk.dataset;
+      if (pkey === 'who' && value !== p.who) {
+        imgs[p.id].anim = null;
+        imgs[p.id].error = '';
+        drop(`gf-pa-${p.id}`);
+      }
+      p[pkey] = value;
       return renderPanel();
     }
     const sw = e.target.closest('[data-key]');
     if (sw) {
       const { key, value } = sw.dataset;
-      if (key === 'photoWho' && value !== state.photoWho) {
-        cartoon = null;
-        aiError = '';
-        try { localStorage.removeItem('gf-photo-anim'); } catch { /* ignore */ }
-      }
       state[key] = value;
       return renderPanel();
     }
@@ -446,10 +579,16 @@
   });
 
   panel.addEventListener('input', (e) => {
+    if (e.target.matches('[data-caption]')) {
+      const p = photoOf(state.sel);
+      if (p) { p.caption = e.target.value; renderPhotos(); save(); }
+      return;
+    }
     const k = e.target.dataset.text;
     if (!k) return;
     state.texts[k] = e.target.value;
     applyTexts();
+    renderPhotos();
     layoutView();
     save();
   });
@@ -458,7 +597,7 @@
     if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[role="button"]')) { e.preventDefault(); e.target.click(); }
   });
 
-  photoBox.addEventListener('click', () => window.bouquet3d?.petalRain());
+  photosBox.addEventListener('click', (e) => { if (e.target.closest('.photo')) window.bouquet3d?.petalRain(); });
 
   let flashTimer = null;
   function flash(msg) {
