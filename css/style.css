@@ -25,6 +25,19 @@ button { font: inherit; color: inherit; }
   touch-action: none;
 }
 .scene3d:active { cursor: grabbing; }
+.scene3d { transition: opacity .4s; }
+
+/* ASCII look: the live 3D scene drawn as coloured text */
+.ascii-view {
+  position: fixed; inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 55%, #1e1340, #07051a 75%) !important;
+}
+.ascii-view table { margin: 0 auto; }
+.ascii-view td { background: transparent !important; }
+.ascii-view table { font-weight: 700; text-shadow: 0 0 6px currentColor; }
 
 /* ---------- title ---------- */
 .title {

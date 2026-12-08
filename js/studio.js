@@ -36,6 +36,7 @@
   const PHOTO_STYLES = [['original', 'Keep my photo'], ['cartoon', 'Animated']];
   const MOTIONS = [['still', 'Still'], ['living', 'Gently moving']];
   const WHO = [['girl', 'Girl'], ['boy', 'Boy']];
+  const LOOKS = [['real', 'Realistic 3D'], ['ascii', 'ASCII art']];
   const TEXT_FIELDS = [
     ['line', 'Top line'], ['greeting', 'Greeting'], ['name', 'Name'], ['ending', 'After the name'],
     ['degree', 'Degree'], ['uni', 'University'], ['message', 'Your message'], ['tag1', 'Tag line 1'], ['tag2', 'Tag line 2'],
@@ -45,7 +46,7 @@
   const DEFAULT = {
     step: 0,
     flowers: [],
-    paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
+    look: 'real', paper: '#c3925f', ribbon: '#1d2a5c', lights: true, babys: true, euca: true,
     frame: 'polaroid', photoStyle: 'original', photoMotion: 'still', photoWho: 'girl', panelOpen: null,
     texts: {
       line: `Class of ${YEAR}`, greeting: 'Congratulations,', name: 'Rithika', ending: '!',
@@ -223,6 +224,7 @@
     } else if (s === 1) {
       panel.innerHTML = `
         <div class="rows">
+          <div class="row"><span class="row__label">Look</span>${chips(LOOKS, state.look, 'look')}</div>
           <div class="row"><span class="row__label">Paper</span>${swatches(PAPERS, state.paper, 'paper')}</div>
           <div class="row"><span class="row__label">Ribbon</span>${swatches(RIBBONS, state.ribbon, 'ribbon')}</div>
           <div class="row"><span class="row__label">Extras</span>
@@ -333,6 +335,7 @@
     const b = window.bouquet3d;
     if (b) {
       b.setFlowers(state.flowers);
+      b.setLook(state.look);
       b.setPaper(state.paper);
       b.setRibbon(state.ribbon);
       b.setLights(state.lights);

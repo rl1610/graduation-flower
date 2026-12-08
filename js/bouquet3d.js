@@ -17,7 +17,7 @@
   const canvas = document.getElementById('scene3d');
   const loading = document.getElementById('loading');
 
-  let THREE, OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass;
+  let THREE, OrbitControls, EffectComposer, RenderPass, UnrealBloomPass, OutputPass, AsciiEffect;
   try {
     THREE = await import('three');
     ({ OrbitControls } = await import('three/addons/controls/OrbitControls.js'));
@@ -25,6 +25,7 @@
     ({ RenderPass } = await import('three/addons/postprocessing/RenderPass.js'));
     ({ UnrealBloomPass } = await import('three/addons/postprocessing/UnrealBloomPass.js'));
     ({ OutputPass } = await import('three/addons/postprocessing/OutputPass.js'));
+    ({ AsciiEffect } = await import('three/addons/effects/AsciiEffect.js'));
   } catch (e) {
     loading.textContent = 'The 3D bouquet needs an internet connection to load. Please connect and refresh.';
     loading.classList.add('is-error');
@@ -880,7 +881,8 @@
   // ---------------------------------------------------------------------
   // Light, sky, stars, fireflies, dust
   // ---------------------------------------------------------------------
-  scene.background = skyTexture();
+  const skyTex = skyTexture();
+  scene.background = skyTex;
   scene.add(new THREE.HemisphereLight('#e2d6ff', '#3a2412', 0.5));
   const key = new THREE.DirectionalLight('#ffe2b0', 2.7);
   key.position.set(3.5, 6, 7);
@@ -946,6 +948,29 @@
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
 
+  // ASCII look: the same live scene drawn with coloured text characters
+  let look = 'real', ascii = null, asciiLast = 0;
+  function ensureAscii() {
+    if (ascii) return ascii;
+    ascii = new AsciiEffect(renderer, ' .:-=+*o%#@', { invert: true, color: true, resolution: 0.12 });
+    ascii.domElement.className = 'ascii-view';
+    ascii.domElement.setAttribute('aria-hidden', 'true');
+    canvas.after(ascii.domElement);
+    ascii.setSize(window.innerWidth, window.innerHeight);
+    return ascii;
+  }
+  function setLook(v) {
+    look = v === 'ascii' ? 'ascii' : 'real';
+    if (look === 'ascii') ensureAscii();
+    if (ascii) ascii.domElement.style.display = look === 'ascii' ? '' : 'none';
+    canvas.style.opacity = look === 'ascii' ? '0' : '1';
+    // brighter light in ASCII so the flower colours read clearly as text
+    renderer.toneMappingExposure = look === 'ascii' ? 2.1 : 1.1;
+    // plain dark sky and no glow behind the bouquet, so only the flowers become text
+    scene.background = look === 'ascii' ? new THREE.Color('#000000') : skyTex;
+    halo.visible = look !== 'ascii';
+  }
+
   // ---------------------------------------------------------------------
   // Camera framing: close enough to feel the flowers
   // ---------------------------------------------------------------------
@@ -976,6 +1001,7 @@
     renderer.setSize(w, h, false);
     composer.setSize(w, h);
     bloom.setSize(w, h);
+    if (ascii) ascii.setSize(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     frameCamera(false);
@@ -1181,7 +1207,11 @@
     dustGeo.attributes.color.needsUpdate = true;
 
     controls.update();
-    composer.render();
+    if (look === 'ascii') {
+      if (now - asciiLast > 0.045) { asciiLast = now; ascii.render(scene, camera); }
+    } else {
+      composer.render();
+    }
     requestAnimationFrame(frame);
   }
 
@@ -1217,6 +1247,7 @@
 
   window.bouquet3d = {
     setFlowers,
+    setLook,
     regrow,
     petalRain,
     setPaper(c) { opts.paper = c; MAT.paper.map = paperTexture(c); MAT.paper.needsUpdate = true; },
