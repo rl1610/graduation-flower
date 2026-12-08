@@ -4,37 +4,40 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Graduation Flower 🌻</title>
-  <meta name="description" content="A sunflower bouquet for a graduate, grown in code.">
+  <meta name="description" content="A magical sunflower bouquet for a graduate, grown in code.">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,600&family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,500;1,600&family=Dancing+Script:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🌻</text></svg>">
 </head>
 <body>
+  <!-- Twilight sky, light beams and the magic particles (canvas) -->
   <div class="sky" aria-hidden="true">
     <div class="rays"></div>
     <div class="glow"></div>
   </div>
+  <canvas id="magic" class="magic" aria-hidden="true"></canvas>
 
   <main class="stage">
     <header class="title">
-      <p class="eyebrow">Class of <span id="year">2026</span></p>
+      <p class="eyebrow">✦ Class of <span id="year">2026</span> ✦</p>
       <h1>
         Congratulations,
         <span class="name" id="name" contenteditable="true" spellcheck="false"
               title="Click to change the name">Rithika</span>!
       </h1>
-      <p class="sub">A sunflower bouquet, grown just for you 🌻</p>
+      <p class="degree">BSc (Hons) Applied Computing</p>
+      <p class="uni">University of Mauritius</p>
     </header>
 
-    <div class="bouquet-wrap">
+    <div class="bouquet-wrap" id="bouquetWrap">
       <svg id="bouquet" class="bouquet" viewBox="0 0 600 780"
            xmlns="http://www.w3.org/2000/svg" role="img"
-           aria-label="A bouquet of sunflowers wrapped in kraft paper, with a graduation cap and a gold ribbon"></svg>
+           aria-label="A glowing bouquet of sunflowers wrapped in kraft paper, with fairy lights, a graduation cap and a navy and gold bow"></svg>
     </div>
 
-    <p class="note" id="note">
+    <p class="note">
       You worked so hard for this. Like a sunflower, you kept turning towards the light.
     </p>
 
@@ -45,8 +48,16 @@
     <p class="hint">Tip: tap a sunflower, or click the name to change it.</p>
   </main>
 
+  <!-- The cap toss -->
+  <div class="toss" id="toss" hidden>
+    <svg id="girl" class="girl" viewBox="0 0 300 560" xmlns="http://www.w3.org/2000/svg"
+         role="img" aria-label="A graduate in a black dress throwing her cap into the air"></svg>
+  </div>
+
   <div class="confetti" id="confetti" aria-hidden="true"></div>
 
+  <script src="js/magic.js"></script>
   <script src="js/sunflowers.js"></script>
+  <script src="js/girl.js"></script>
 </body>
 </html>
