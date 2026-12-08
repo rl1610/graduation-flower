@@ -15,9 +15,9 @@ A tray at the bottom has five steps:
    and tulips to add them (up to 18); tap − to take one out. The bouquet
    arranges itself and each new flower grows and opens in 3D.
 2. **Bouquet**: paper colour, ribbon colour, fairy lights, baby's breath, eucalyptus.
-3. **Graduate**: a cute, realistic fashion-doll style character. Girl or boy,
-   skin tone, eye colour, hair style (shoulder bob, long & sleek, long waves,
-   ponytail; short, quiff, shoulder length), hair colour, coloured tips, and the
+3. **Graduate**: a Barbie-movie style character with a big smile. Girl or boy,
+   skin tone, eye colour, hair style (shoulder bob, long & sleek, wavy, curly,
+   ponytail; short, quiff, curly, shoulder length), hair colour, coloured tips, and the
    outfit: lace gown (black, ankle-length, spaghetti straps, sheer floral lace
    (dentelle) midriff), long gown, balloon, A-line or mermaid dress; suit or
    shirt & braces. Any outfit colour.
@@ -33,6 +33,6 @@ Opening `index.html?name=Your%20Name` sets the name.
 - `index.html`: the page
 - `css/style.css`: layout, studio tray and character animations
 - `js/bouquet3d.js`: the 3D bouquet (Three.js)
-- `js/character.js`: the graduate (fashion-doll style)
+- `js/character.js`: the graduate (Barbie-movie style)
 - `js/studio.js`: the five-step studio and saved choices
 - `js/magic.js`: sparkle bursts

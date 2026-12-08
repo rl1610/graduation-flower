@@ -30,8 +30,8 @@
   const TIPS = [['None', 'none'], ['Blue', '#3d8bff'], ['Pink', '#ff6fae'], ['Purple', '#9b6bff'], ['Gold', '#f2c14e'], ['Teal', '#2ec4b6']];
   const OUTFITS = [['Black', '#1d1a22'], ['Navy', '#22305a'], ['Burgundy', '#6e1730'], ['Emerald', '#1f5e46'], ['Lavender', '#9b86c9'], ['Blush', '#e7a6b8'], ['Ivory', '#efe6d6']];
   const STYLES = {
-    girl: [['bob', 'Shoulder bob'], ['long', 'Long & sleek'], ['waves', 'Long waves'], ['ponytail', 'Ponytail']],
-    boy: [['short', 'Short'], ['quiff', 'Quiff'], ['bob', 'Shoulder length']],
+    girl: [['bob', 'Shoulder bob'], ['long', 'Long & sleek'], ['waves', 'Wavy'], ['curly', 'Curly'], ['ponytail', 'Ponytail']],
+    boy: [['short', 'Short'], ['quiff', 'Quiff'], ['curly', 'Curly'], ['bob', 'Shoulder length']],
   };
   const DRESSES = {
     girl: [['mesh', 'Lace gown'], ['long', 'Long gown'], ['balloon', 'Balloon'], ['aline', 'A-line'], ['mermaid', 'Mermaid']],
