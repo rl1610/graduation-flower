@@ -15,11 +15,12 @@ A tray at the bottom has five steps:
    and tulips to add them (up to 18); tap − to take one out. The bouquet
    arranges itself and each new flower grows and opens in 3D.
 2. **Bouquet**: paper colour, ribbon colour, fairy lights, baby's breath, eucalyptus.
-3. **Graduate**: an anime-style character. Girl or boy, skin tone, eye colour,
-   hair style (shoulder bob, long, ponytail, twin tails, short, spiky), hair
-   colour, coloured tips, and the outfit: mesh gown (long, ankle-length, spaghetti
-   straps, sheer lace-edged mesh midriff), long gown, balloon, A-line or mermaid
-   dress; suit or shirt & braces. Any outfit colour.
+3. **Graduate**: a cute, realistic fashion-doll style character. Girl or boy,
+   skin tone, eye colour, hair style (shoulder bob, long & sleek, long waves,
+   ponytail; short, quiff, shoulder length), hair colour, coloured tips, and the
+   outfit: lace gown (black, ankle-length, spaghetti straps, sheer floral lace
+   (dentelle) midriff), long gown, balloon, A-line or mermaid dress; suit or
+   shirt & braces. Any outfit colour.
 4. **Words**: change every line: top line, greeting, name, the text after the
    name, degree, university, a personal message and the two lines on the bouquet tag.
 5. **Celebrate**: tap the graduate to throw the cap into the sky.
@@ -32,6 +33,6 @@ Opening `index.html?name=Your%20Name` sets the name.
 - `index.html`: the page
 - `css/style.css`: layout, studio tray and character animations
 - `js/bouquet3d.js`: the 3D bouquet (Three.js)
-- `js/character.js`: the anime-style graduate
+- `js/character.js`: the graduate (fashion-doll style)
 - `js/studio.js`: the five-step studio and saved choices
 - `js/magic.js`: sparkle bursts
